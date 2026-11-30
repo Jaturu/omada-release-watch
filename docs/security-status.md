@@ -4,7 +4,7 @@ Action needed: 20 High or Critical finding(s) against the current release.
 
 Release `v1.0.0-21`, published as `docker.io/jaturu/omada-release-watch:v1.0.0-21` and `docker.io/jaturu/omada-release-watch:latest`.
 Manifest list `sha256:b1501bd4166ab2d1b87a8523ef324eaed7774af0f069638823258c0b82c3544e`.
-Re-scanned 2026-11-23 20:30 UTC against a vulnerability database built 2026-11-23 06:28 UTC.
+Re-scanned 2026-11-30 21:40 UTC against a vulnerability database built 2026-11-30 06:29 UTC.
 
 This page is regenerated on a schedule from the CycloneDX SBOM attached to the published image, so it reflects what the scanners know now rather than what they knew at build time. It is generated output and is not signed. The per-release pages under Releases are the build-time snapshots and do not change.
 
