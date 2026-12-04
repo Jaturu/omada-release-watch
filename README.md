@@ -166,7 +166,7 @@ With no arguments it fetches the stable Linux `tar.gz`. Any arguments replace th
 ./fetch-latest.sh --kind pre-release --platform windows --package exe
 ```
 
-The image runs as a non-root user and works from `/data`, where it looks for the catalog and for `config.yaml`.
+The image is built on [Wolfi](https://github.com/wolfi-dev) with melange and apko, and has no shell and no package manager. It runs as a non-root user and works from `/data`, where it looks for the catalog and for `config.yaml`. How it is built, signed and scanned is in [Supply Chain](docs/supply-chain.md).
 
 No catalog is baked into the image, so refresh and query in one run:
 
@@ -182,10 +182,12 @@ docker run --rm -v omada-catalog:/data docker.io/jaturu/omada-release-watch --re
 
 A fetch writes into `downloads/` under `/data`. Without a mount for that path the artifact is removed along with the container, and a bind-mounted host directory has to be writable by the container's uid. `fetch-latest.sh` above handles both, so use it for fetching rather than the named volume.
 
-Configuration is optional. Every setting has a default, and the example file inside the image shows what they are:
+Configuration is optional. Every setting has a default, and [`config.example.yaml`](config.example.yaml) shows what they are. The image carries the same file, and since it has no shell, `docker cp` is the way to read it:
 
 ```bash
-docker run --rm --entrypoint cat docker.io/jaturu/omada-release-watch /app/config.example.yaml
+docker create --name orw docker.io/jaturu/omada-release-watch
+docker cp orw:/app/config.example.yaml .
+docker rm orw
 ```
 
 To change any of them, put a file named `config.yaml` in the volume. It is read automatically, and anything given on the command line still wins over it.

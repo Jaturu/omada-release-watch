@@ -1,0 +1,62 @@
+# The @ placeholders and the key list are filled in by wolfi/build.sh.
+contents:
+  repositories:
+    - https://packages.wolfi.dev/os
+    - '@local /work/packages'
+  keyring:
+    - https://packages.wolfi.dev/os/wolfi-signing.rsa.pub
+    # @KEYS@ one melange key per architecture, from wolfi/build.sh
+  packages:
+    - wolfi-baselayout
+    - ca-certificates-bundle
+    - tzdata
+    - omada-release-watch@local
+    # @DEV@ the -dev variant adds busybox here, for a shell to debug with
+
+# uid 100 and gid 101 match earlier releases, so existing volumes keep working.
+accounts:
+  groups:
+    - groupname: appgroup
+      gid: 101
+  users:
+    - username: appuser
+      uid: 100
+      gid: 101
+      shell: /sbin/nologin
+      homedir: /home/appuser
+  run-as: "100"
+
+paths:
+  - path: /data
+    type: directory
+    uid: 100
+    gid: 101
+    permissions: 0o755
+  - path: /home/appuser
+    type: directory
+    uid: 100
+    gid: 101
+    permissions: 0o755
+
+environment:
+  HOME: /home/appuser
+  PYTHONUNBUFFERED: "1"
+  PYTHONDONTWRITEBYTECODE: "1"
+
+# Catalog and config are read from here. Mount a volume so --refresh persists.
+work-dir: /data
+
+entrypoint:
+  command: /usr/lib/omada-release-watch/bin/python /app/omada-release-watch.py
+
+annotations:
+  org.opencontainers.image.title: omada-release-watch
+  org.opencontainers.image.description: Queries a catalog of TP-Link Omada Controller releases and fetches artifacts.
+  org.opencontainers.image.source: https://github.com/Jaturu/omada-release-watch
+  org.opencontainers.image.licenses: Apache-2.0
+  org.opencontainers.image.version: "@VERSION@"
+  org.opencontainers.image.revision: "@REVISION@"
+
+archs:
+  - x86_64
+  - aarch64
