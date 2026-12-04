@@ -25,6 +25,8 @@ Two SBOMs exist per release and that is intentional. The SPDX attestation is wha
 
 Every release also publishes `apko.lock.json`, which pins each Wolfi package by version and checksum. See [Reproducing the image](#reproducing-the-image).
 
+The same run builds a pip wheel from the same source, signs it keyless with a Sigstore bundle beside it, records build provenance for it in GitHub's attestation store, and attaches both files to the GitHub Release. See [Verify the wheel](#verify-the-wheel).
+
 ---
 
 # Authentication
@@ -204,6 +206,26 @@ The build provenance for the manifest:
 gh attestation verify oci://ghcr.io/jaturu/omada-release-watch@sha256:<digest> \
   --repo Jaturu/omada-release-watch
 ```
+
+## Verify the wheel
+
+Download the wheel and its `.sigstore.json` bundle from the release, then check the signature:
+
+```bash
+cosign verify-blob \
+  --bundle omada_release_watch-<VERSION>.<build>-py3-none-any.whl.sigstore.json \
+  --certificate-identity-regexp 'https://github.com/Jaturu/omada-release-watch/\.github/workflows/.*' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  omada_release_watch-<VERSION>.<build>-py3-none-any.whl
+```
+
+Or the provenance:
+
+```bash
+gh attestation verify omada_release_watch-<VERSION>.<build>-py3-none-any.whl --repo Jaturu/omada-release-watch
+```
+
+The build number is part of the version. Release `v1.0.0-25` carries `omada_release_watch-1.0.0.25-py3-none-any.whl`, and both the wheel and the image report `1.0.0.25` from `--version`.
 
 ## Reproducing the image
 

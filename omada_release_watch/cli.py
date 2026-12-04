@@ -4,6 +4,7 @@ import argparse
 import json
 import sys
 from datetime import datetime
+from importlib import metadata, resources
 from pathlib import Path
 from typing import Any, Sequence
 
@@ -34,15 +35,33 @@ FETCHABLE_OUTCOMES = (Outcome.VERIFIED, Outcome.DISABLED)
 DEFAULT_CATALOG_DIR = "."
 DEFAULT_CONFIG_FILE = "config.yaml"
 
-# The release workflow builds the image tag from this same file.
-VERSION_FILE = Path(__file__).resolve().parent.parent / "VERSION"
+# A source checkout reads VERSION, which the wheel and the image tag are built
+# from. An installed copy reads the version its wheel recorded.
+SOURCE_ROOT = Path(__file__).resolve().parent.parent
+VERSION_FILE = SOURCE_ROOT / "VERSION"
+EXAMPLE_CONFIG = "config.example.yaml"
 
 
 def read_version() -> str:
+    if (SOURCE_ROOT / "pyproject.toml").is_file():
+        try:
+            return VERSION_FILE.read_text(encoding="utf-8").strip()
+        except OSError:
+            pass
     try:
-        return VERSION_FILE.read_text(encoding="utf-8").strip()
-    except OSError:
+        return metadata.version("omada-release-watch")
+    except metadata.PackageNotFoundError:
         return "unknown"
+
+
+class ExampleConfigAction(argparse.Action):
+    def __init__(self, option_strings: Sequence[str], dest: str, **kwargs: Any) -> None:
+        super().__init__(option_strings, dest, nargs=0, default=argparse.SUPPRESS, **kwargs)
+
+    def __call__(self, parser, namespace, values, option_string=None) -> None:
+        text = resources.files("omada_release_watch").joinpath(EXAMPLE_CONFIG).read_text(encoding="utf-8")
+        sys.stdout.write(text)
+        parser.exit()
 
 
 def parse_bool(value: str) -> bool:
@@ -83,7 +102,7 @@ def build_parser() -> argparse.ArgumentParser:
     omada-release-watch --latest --json
 
 Configuration:
-  config.yaml
+  config.yaml, see --example-config
 """,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
@@ -93,6 +112,11 @@ Configuration:
         action="version",
         version=f"omada-release-watch {read_version()}",
         help="Show the version and exit.",
+    )
+    parser.add_argument(
+        "--example-config",
+        action=ExampleConfigAction,
+        help="Print the example configuration and exit.",
     )
 
     catalog_options = parser.add_argument_group("Catalog Options")

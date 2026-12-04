@@ -17,8 +17,8 @@ apko() { docker run --rm --network host -v "$PWD/$OUT":/work -w /work "$APKO" "$
 # Only what the package needs, so local clutter never reaches the build.
 stage_source() {
     rm -rf "$OUT/src" && mkdir -p "$OUT/src"
-    cp -r omada_release_watch omada-release-watch.py config.example.yaml VERSION \
-        requirements.txt LICENSE NOTICE COPYRIGHT "$OUT/src/"
+    cp -r omada_release_watch pyproject.toml VERSION requirements.txt \
+        LICENSE NOTICE COPYRIGHT "$OUT/src/"
 }
 
 apk() {

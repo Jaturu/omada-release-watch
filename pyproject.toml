@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "omada-release-watch"
+dynamic = ["version"]
+description = "Queries a signed catalog of TP-Link Omada Controller releases and fetches artifacts"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE", "COPYRIGHT"]
+dependencies = [
+    "PyYAML>=6",
+    "requests>=2.32",
+    "sigstore>=4",
+]
+
+[project.scripts]
+omada-release-watch = "omada_release_watch.cli:main"
+
+[project.urls]
+Source = "https://github.com/Jaturu/omada-release-watch"
+
+[tool.setuptools]
+packages = ["omada_release_watch"]
+
+[tool.setuptools.package-data]
+omada_release_watch = ["config.example.yaml"]
+
+# The release workflow tags images from the same file.
+[tool.setuptools.dynamic]
+version = { file = "VERSION" }

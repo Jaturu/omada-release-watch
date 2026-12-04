@@ -93,12 +93,23 @@ Every pin carries a hash, so an install that cannot be verified fails instead of
 Create your local configuration from the example:
 
 ```bash
-cp config.example.yaml config.yaml
+./omada-release-watch.py --example-config > config.yaml
 ```
 
 `config.yaml` is local runtime state, gitignored and not tracked.
 
 A clone comes with the published catalog, so there is nothing to download before the first query. `--refresh` fetches a newer one and writes it beside the published copy, and whichever carries the newer signed date answers queries.
+
+## From a release wheel
+
+Each [GitHub Release](https://github.com/Jaturu/omada-release-watch/releases) carries a wheel and its Sigstore bundle. The wheel installs an `omada-release-watch` command:
+
+```bash
+python -m pip install ./omada_release_watch-<VERSION>.<build>-py3-none-any.whl
+omada-release-watch --refresh
+```
+
+The wheel holds no catalog, so the first run needs `--refresh`, which writes it to the current directory. pip resolves the dependencies from PyPI. For the hash-pinned set the image uses, install the release tag's `requirements.txt` with `--require-hashes` first, then the wheel with `--no-deps`. [Verify the wheel](docs/supply-chain.md#verify-the-wheel) explains how to check it was built here.
 
 ---
 
@@ -194,12 +205,10 @@ docker run --rm -v omada-catalog:/data ghcr.io/jaturu/omada-release-watch --refr
 
 A fetch writes into `downloads/` under `/data`. Without a mount for that path the artifact is removed along with the container, and a bind-mounted host directory has to be writable by the container's uid. `fetch-latest.sh` above handles both, so use it for fetching rather than the named volume.
 
-Configuration is optional. Every setting has a default, and [`config.example.yaml`](config.example.yaml) shows what they are. The image carries the same file, and since it has no shell, `docker cp` is the way to read it:
+Configuration is optional. Every setting has a default, and [`config.example.yaml`](omada_release_watch/config.example.yaml) shows what they are. The image prints the same file:
 
 ```bash
-docker create --name orw ghcr.io/jaturu/omada-release-watch
-docker cp orw:/app/config.example.yaml .
-docker rm orw
+docker run --rm ghcr.io/jaturu/omada-release-watch --example-config > config.yaml
 ```
 
 To change any of them, put a file named `config.yaml` in the volume. It is read automatically, and anything given on the command line still wins over it.

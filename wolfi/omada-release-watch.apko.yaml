@@ -47,7 +47,7 @@ environment:
 work-dir: /data
 
 entrypoint:
-  command: /usr/lib/omada-release-watch/bin/python /app/omada-release-watch.py
+  command: /usr/lib/omada-release-watch/bin/python -m omada_release_watch
 
 annotations:
   org.opencontainers.image.title: omada-release-watch

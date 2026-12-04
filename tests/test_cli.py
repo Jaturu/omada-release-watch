@@ -1,6 +1,7 @@
 import argparse
 import base64
 import json
+import os
 import re
 import subprocess
 import sys
@@ -10,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from omada_release_watch import bundle
+from omada_release_watch import cli as cli_module
 from omada_release_watch.bundle import EXPECTED_IDENTITIES, LoadResult, Outcome
 from omada_release_watch.catalog import Catalog
 from omada_release_watch.cli import (
@@ -1343,12 +1345,41 @@ def test_fetch_still_refuses_when_verification_failed(tmp_path, capsys, outcome)
     assert "--allow-unverified" in capsys.readouterr().out
 
 
-def test_the_image_ships_what_the_version_flag_reads():
-    """read_version resolves VERSION next to the package, so the apk recipe
-    has to copy it there or the container reports a plausible-looking "unknown"."""
-    recipe = (REPO_ROOT / "wolfi" / "omada-release-watch.yaml").read_text()
+def test_the_wheel_takes_its_version_from_the_version_file():
+    """The wheel and the image tag have to agree, so both read VERSION."""
+    pyproject = (REPO_ROOT / "pyproject.toml").read_text()
 
-    assert re.search(r"cp -r omada_release_watch .* VERSION .*\$app/", recipe)
+    assert re.search(r'version = \{ file = "VERSION" \}', pyproject)
+
+
+def test_an_installed_copy_reads_the_version_its_wheel_recorded(tmp_path, monkeypatch):
+    """Outside a checkout there is no VERSION file, only package metadata."""
+    monkeypatch.setattr("omada_release_watch.cli.SOURCE_ROOT", tmp_path)
+    monkeypatch.setattr("omada_release_watch.cli.metadata.version", lambda name: "9.8.7")
+
+    assert read_version() == "9.8.7"
+
+
+def test_version_is_unknown_when_nothing_records_it(tmp_path, monkeypatch):
+    def missing(name):
+        raise cli_module.metadata.PackageNotFoundError(name)
+
+    monkeypatch.setattr("omada_release_watch.cli.SOURCE_ROOT", tmp_path)
+    monkeypatch.setattr("omada_release_watch.cli.metadata.version", missing)
+
+    assert read_version() == "unknown"
+
+
+def test_example_config_prints_the_packaged_file(tmp_path):
+    """A wheel or the image has no checkout to copy the example from."""
+    result = subprocess.run(
+        [sys.executable, "-m", "omada_release_watch", "--example-config"],
+        cwd=tmp_path, capture_output=True, text=True, timeout=30,
+        env={**os.environ, "PYTHONPATH": str(REPO_ROOT)},
+    )
+
+    assert result.returncode == 0
+    assert result.stdout == (REPO_ROOT / "omada_release_watch" / "config.example.yaml").read_text()
 
 
 # --- fetch reports where the file actually landed ---------------------------------

@@ -35,3 +35,8 @@ config.yaml
 # Local CA certs
 certs/
 wolfi/out/
+
+# Wheel builds
+build/
+dist/
+*.egg-info/
