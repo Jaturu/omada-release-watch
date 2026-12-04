@@ -13,6 +13,7 @@ This directory contains detailed documentation for Omada Release Watch.
 
 - [Catalog Format](catalog.md)
 - [Supply Chain](supply-chain.md)
+- [Releases](releases.md)
 - [Security Status](security-status.md)
 
 ## Architecture
