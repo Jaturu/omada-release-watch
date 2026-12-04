@@ -214,6 +214,18 @@ The tool verifies it on every run against a pinned signing identity. When verifi
 
 Verification can be turned off, which is the supported way to run without network access. Doing so is reported on every run rather than silently accepted.
 
+## Releases and checksums
+
+[Releases](docs/releases.md) lists every artifact in the catalog, newest first, with its download link and recorded SHA256. [shasums.txt](https://raw.githubusercontent.com/Jaturu/omada-release-watch/main/docs/shasums.txt) holds the same hashes in the format `sha256sum -c` reads. Both are regenerated each time a new catalog is published.
+
+To check downloads without installing the tool, put shasums.txt in the same folder and run:
+
+```bash
+sha256sum -c --ignore-missing shasums.txt
+```
+
+On macOS, use `shasum -a 256 -c --ignore-missing shasums.txt`.
+
 For details, see:
 
 - [Catalog Verification](docs/verification.md)
