@@ -51,7 +51,7 @@ Defined in `.github/workflows/image.yml`. The image is built the way Wolfi and C
    2. Attest each platform image with apko's SPDX SBOM, and the manifest with SLSA build provenance.
    3. Verify the signature.
    4. Claim the release number as a git tag.
-   5. Promote the manifest digest to `v<VERSION>-<build>` and `latest`.
+   5. Promote the manifest digest to `v<VERSION>.<build>` and `latest`.
    6. Publish the GitHub Release with the reports and the lock file.
 
 Step 3.4 and all of step 4 only run on a push to `main`. A `workflow_dispatch` run builds, scans, and stops.
@@ -179,7 +179,7 @@ Everything under Releases is the opposite: a snapshot frozen at build time that 
 The commands above are the authoritative path, because they read what is bound to the digest. For a quick look with nothing installed, each release also has a GitHub Release page:
 
 ```
-https://github.com/Jaturu/omada-release-watch/releases/tag/v<VERSION>-<build>
+https://github.com/Jaturu/omada-release-watch/releases/tag/v<VERSION>.<build>
 ```
 
 The body renders the component counts and the scan results per platform, including anything suppressed by `.grype-ignore.yaml` and the reason recorded for it. The six report files are attached as assets, two platforms by SBOM, Grype and Trivy.
@@ -225,7 +225,7 @@ Or the provenance:
 gh attestation verify omada_release_watch-<VERSION>.<build>-py3-none-any.whl --repo Jaturu/omada-release-watch
 ```
 
-The build number is part of the version. Release `v1.0.0-25` carries `omada_release_watch-1.0.0.25-py3-none-any.whl`, and both the wheel and the image report `1.0.0.25` from `--version`.
+The build number is part of the version, so release `v1.0.0.26` carries `omada_release_watch-1.0.0.26-py3-none-any.whl`, and both the wheel and the image report `1.0.0.26` from `--version`. Releases up to `v1.0.0-25` used a dash before the build number.
 
 ## Reproducing the image
 
@@ -290,6 +290,6 @@ For tools that evaluate signed SBOMs, such as policy-controller or Kyverno, use 
 
 Keyless signing writes to the public Rekor transparency log. Every release therefore has an independent public record of its digest, repository path and workflow identity, held somewhere this project does not control. That is worth more than it costs: a release cannot be quietly un-made, and a signature can be checked against a log nobody here can rewrite.
 
-Release tags are immutable. The pipeline refuses to move an existing `v<VERSION>-<build>` tag rather than overwrite it, and only a genuine not-found counts as a free tag, so a rate limit or an outage stops the release instead of being mistaken for an absent tag. The build number comes from counting existing git tags, and the tag is claimed before anything is published.
+Release tags are immutable. The pipeline refuses to move an existing `v<VERSION>.<build>` tag rather than overwrite it, and only a genuine not-found counts as a free tag, so a rate limit or an outage stops the release instead of being mistaken for an absent tag. The build number comes from counting existing git tags, and the tag is claimed before anything is published.
 
 Freshly written referrers are not served immediately. Anything verifying a signature or attachment moments after it was created should expect to wait and retry.
