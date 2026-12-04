@@ -1,7 +1,7 @@
 name: image
 
 # melange builds the apk on each architecture, apko assembles one image from a
-# lock file. A push to main scans, then (if gates pass) signs keyless, attests,
+# lock file. A push to main scans (report only), signs keyless, attests,
 # promotes and tags v<VERSION>-<build>. workflow_dispatch builds and scans only.
 on:
   push:
@@ -176,24 +176,20 @@ jobs:
 
       # --- Vulnerability scans (Grype + Trivy) ---
 
-      # Report and gate in one pass: ignored findings stay in the
-      # report under ignoredMatches, tagged with the rule that hid them.
-      - name: Grype vulnerability scan (report and gate)
+      # Report only, findings never block a release. The rescan workflow files
+      # an issue for anything fixable. Ignored findings stay under ignoredMatches.
+      - name: Grype vulnerability scan
         run: |
           scripts/scan.sh grype "sbom:sbom.cyclonedx.${SLUG}.json" \
             --config .grype-ignore.yaml --output json \
-            --file "grype-report.${SLUG}.json" --fail-on high
+            --file "grype-report.${SLUG}.json"
 
-      - name: Trivy image scan (full report)
+      - name: Trivy image scan
         run: |
           scripts/scan.sh trivy image --image-src remote --format json \
             --output "trivy-report.${SLUG}.json" "${IMAGE}@${IMAGE_DIGEST}"
 
-      - name: Trivy image scan (blocking gate)
-        run: |
-          scripts/scan.sh trivy image --image-src remote --format table \
-            --severity HIGH,CRITICAL --exit-code 1 "${IMAGE}@${IMAGE_DIGEST}"
-
+      # Not about CVEs: a committed secret or a misconfiguration stops the release.
       # The source tree is the same on every platform, so scan it once.
       - name: Trivy source scan (secrets and misconfig)
         if: matrix.platform == 'linux/amd64'
@@ -218,7 +214,7 @@ jobs:
             "grype-report.${SLUG}.json:application/vnd.security.vulnerability-report+json" \
             "trivy-report.${SLUG}.json:application/vnd.security.vulnerability-report+json"
 
-      # always(): a failed gate must still leave its report to inspect.
+      # always(): a failed step must still leave its report to inspect.
       - name: Upload scan reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
@@ -231,7 +227,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 1
 
-  # Runs once, after every platform passed its gates.
+  # Runs once, after both platforms are scanned.
   publish:
     name: sign and publish
     needs: [build, scan]
@@ -387,7 +383,7 @@ jobs:
       - name: Sign GHCR mirror
         run: cosign sign --yes --recursive "${GHCR_IMAGE}@${INDEX}"
 
-      # The readable copy of what the gates saw. Run artifacts expire in a day.
+      # The readable copy of what the scans saw. Run artifacts expire in a day.
       # Non-blocking: the release is already promoted and signed by here.
       - name: Publish the release report
         continue-on-error: true

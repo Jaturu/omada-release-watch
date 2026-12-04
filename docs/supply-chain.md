@@ -21,7 +21,7 @@ Each release carries four kinds of provenance material:
 
 Every release also has a GitHub Release carrying a rendered summary of the scans and the same report files as assets. See [Reading a release without registry tooling](#reading-a-release-without-registry-tooling).
 
-Two SBOMs exist per release and that is intentional. The SPDX attestation is what apko recorded while assembling the image from its lock file, so it lists exactly the packages installed. The CycloneDX file attached with ORAS is what Syft found by reading the finished image, and it is the one the vulnerability gates were evaluated against, published alongside the Grype and Trivy reports that share its format.
+Two SBOMs exist per release and that is intentional. The SPDX attestation is what apko recorded while assembling the image from its lock file, so it lists exactly the packages installed. The CycloneDX file attached with ORAS is what Syft found by reading the finished image, and it is the one the vulnerability scans were run against, published alongside the Grype and Trivy reports that share its format.
 
 Every release also publishes `apko.lock.json`, which pins each Wolfi package by version and checksum. See [Reproducing the image](#reproducing-the-image).
 
@@ -49,11 +49,10 @@ Defined in `.github/workflows/image.yml`. The image is built the way Wolfi and C
 2. `build`, once. apko resolves `wolfi/omada-release-watch.apko.yaml` into a lock file, builds both platforms from it, pushes the index to a registry inside the job, and copies it to Docker Hub by digest with a staging tag, `sha-<commit>`.
 3. `scan`, once per platform:
    1. Generate an SBOM with Syft against that platform's image.
-   2. Scan with Grype, applying `.grype-ignore.yaml`, and fail on high severity or above.
-   3. Scan with Trivy, once for a full report and once as a gate on HIGH and CRITICAL.
-   4. On amd64 only, scan the source tree for secrets and misconfiguration with Trivy.
-   5. Attach the SBOM and both reports to that platform's image digest.
-4. `publish`, once, after both platforms pass:
+   2. Scan with Grype, applying `.grype-ignore.yaml`, and with Trivy. Both are reports only.
+   3. On amd64 only, scan the source tree for secrets and misconfiguration with Trivy. This one stops the release, since it is about this repository rather than a CVE in a package.
+   4. Attach the SBOM and both reports to that platform's image digest.
+4. `publish`, once, after both platforms are scanned:
    1. Sign the manifest and every platform image with keyless Cosign.
    2. Attest each platform image with apko's SPDX SBOM, and the manifest with SLSA build provenance.
    3. Verify the signature.
@@ -62,7 +61,7 @@ Defined in `.github/workflows/image.yml`. The image is built the way Wolfi and C
    6. Mirror to GHCR and sign the mirror recursively.
    7. Publish the GitHub Release with the reports and the lock file.
 
-Step 3.5 and all of step 4 only run on a push to `main`. A `workflow_dispatch` run builds, scans, and stops.
+Step 3.4 and all of step 4 only run on a push to `main`. A `workflow_dispatch` run builds, scans, and stops.
 
 The image holds Python, its shared libraries, CA certificates, time zone data and the application. It has no shell and no package manager, and runs as uid 100. A `-dev` variant with busybox can be built locally for debugging with `wolfi/build.sh load x86_64 dev`, and is never published.
 
@@ -108,9 +107,9 @@ The SPDX SBOM and the provenance are signed attestations, verified with `cosign 
 
 The registry does not serve a freshly written OCI referrer immediately. Verifying a signature in the same second it was created reports that no signature exists. The verify step waits, then retries until the signature resolves, bounded by a step timeout so a genuine failure still surfaces.
 
-## Grype in one pass, Trivy in two
+## Findings never block a release
 
-Grype records suppressed findings in its report under `ignoredMatches`, along with the rule that suppressed each one, so a single run with the ignore file produces both a complete report and the gate. Trivy has no equivalent. Filtering it to gated severities would truncate the published report, so it runs once for the full report and once as the gate.
+A CVE with no fix would hold every release until upstream ships one, including releases that have nothing to do with it. So the scans only report. A High or Critical finding with a fix available is work someone can do, and the re-scan files a GitHub issue for it, labelled `vulnerability`. Everything else is listed on the status page. See [Is the current release safe to run today](#is-the-current-release-safe-to-run-today).
 
 ---
 
@@ -170,13 +169,15 @@ Each platform digest carries three files, named for the platform they describe:
 
 ## Is the current release safe to run today
 
-[`security-status.md`](security-status.md) answers that one, and it is the page to read if you are deciding whether to pull the image. A scheduled workflow rewrites it weekly, on Mondays, and it can be run on demand from the Actions tab. It opens with a single verdict line, then lists every finding against the current release per platform, followed by the suppressions and whether a fix has appeared for any of them.
+[`security-status.md`](security-status.md) answers that one, and it is the page to read if you are deciding whether to pull the image. The rescan workflow rewrites it weekly on Mondays, after every release, and on demand from the Actions tab. It opens with the counts per severity, each CVE counted once however many packages, platforms or scanners report it. A table then compares the image with `python:3.13-alpine`, `python:3.13-slim` and `cgr.dev/chainguard/python:latest`, scanned by Grype in the same run against the same database. Below that comes every finding against the current release, with the platforms it affects, and then the suppressions and whether a fix has appeared for any of them.
+
+The README shows two badges from it. One reads `docs/security-status.json` for the counts. The other is the date that file was last committed, so a re-scan that stops running shows up as an old date.
 
 It is regenerated rather than accumulated, so the file's git history is the record of when a finding appeared or went away.
 
-The re-scan does not rebuild or pull the image. It reads the CycloneDX SBOM already attached to each published platform digest and runs Grype and Trivy against that, using the same `.grype-ignore.yaml` the release gates used. Scanning the SBOM covers the same targets as scanning the image, both the Wolfi packages and the Python packages.
+The re-scan does not rebuild or pull the image. It reads the CycloneDX SBOM already attached to each published platform digest and runs Grype and Trivy against that, using the same `.grype-ignore.yaml` the release scans used. Scanning the SBOM covers the same targets as scanning the image, both the Wolfi packages and the Python packages.
 
-A High or Critical finding fails the scheduled run after the page is committed, so the alarm is visible in the Actions tab and the page is already updated when you go looking.
+The run never fails on a finding. For each High or Critical finding that has a fix version, it opens an issue titled with the CVE and package, unless one is already open, and closes issues whose finding a later re-scan no longer reports. A fixed Python package means raising its pin in `requirements.in`. A fixed Wolfi package only needs the next build, so any merge to main picks it up.
 
 Everything under Releases is the opposite: a snapshot frozen at build time that never changes. Use those to answer what was known when a given version shipped, and this page to answer what is known now.
 
@@ -219,7 +220,7 @@ Each release carries `apko.lock.json`. Building `wolfi/omada-release-watch.apko.
 
 ## Reading the Grype reports
 
-Grype runs with `.grype-ignore.yaml` applied, and splits its findings into two lists. `matches` holds findings that counted against the gate. `ignoredMatches` holds findings suppressed by a rule, each recording which rule suppressed it.
+Grype runs with `.grype-ignore.yaml` applied, and splits its findings into two lists. `matches` holds the findings that count. `ignoredMatches` holds findings suppressed by a rule, each recording which rule suppressed it.
 
 ```bash
 jq '.ignoredMatches' ./out/grype-report.linux-amd64.json
@@ -227,7 +228,7 @@ jq '.ignoredMatches' ./out/grype-report.linux-amd64.json
 
 A CVE appearing there was reviewed and accepted, not overlooked. The rules carry no free-text justification, only matching criteria, so the reasoning lives in the comments in `.grype-ignore.yaml`.
 
-The gate fails on any unignored finding at high severity or above. Trivy scans independently and gates on HIGH and CRITICAL without consulting the Grype ignore file, so the two reports will not always agree.
+Trivy scans independently without consulting the Grype ignore file, so the two reports will not always agree. The status page merges them by CVE.
 
 ---
 

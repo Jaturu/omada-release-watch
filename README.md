@@ -1,6 +1,11 @@
 # Omada Release Watch
 
-[![Security status](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/Jaturu/omada-release-watch/main/docs/security-status.json)](docs/security-status.md)
+[![Vulnerabilities](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/Jaturu/omada-release-watch/main/docs/security-status.json)](docs/security-status.md)
+[![Rescanned](https://img.shields.io/github/last-commit/Jaturu/omada-release-watch/main?path=docs%2Fsecurity-status.json&label=rescanned)](docs/security-status.md)
+[![Signed](https://img.shields.io/badge/signed-cosign%20keyless-blue)](docs/supply-chain.md#verifying-a-release-by-hand)
+[![Base](https://img.shields.io/badge/base-Wolfi%2C%20no%20shell-blue)](docs/supply-chain.md#wolfi-melange-and-apko)
+
+The image is re-scanned weekly and after every release. [Compare it with stock Python images](docs/security-status.md#compared-with-stock-python-images).
 
 This project started as a personal experiment. It was an academic exercise in using AI coding assistance on something real rather than a toy problem. I was tired of manually checking for new releases and I was concerned that TP-Link didn't publish hashes to verify against. I built this tool to do both things. It is complete overkill for the problems it solves, but exploring how far modern AI tooling can go was the point.
 
