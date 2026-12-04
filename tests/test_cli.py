@@ -1,6 +1,7 @@
 import argparse
 import base64
 import json
+import re
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -1343,11 +1344,11 @@ def test_fetch_still_refuses_when_verification_failed(tmp_path, capsys, outcome)
 
 
 def test_the_image_ships_what_the_version_flag_reads():
-    """read_version resolves VERSION next to the package, so the Dockerfile
-    has to copy it or the container reports a plausible-looking "unknown"."""
-    dockerfile = (REPO_ROOT / "Dockerfile").read_text()
+    """read_version resolves VERSION next to the package, so the apk recipe
+    has to copy it there or the container reports a plausible-looking "unknown"."""
+    recipe = (REPO_ROOT / "wolfi" / "omada-release-watch.yaml").read_text()
 
-    assert "COPY VERSION" in dockerfile
+    assert re.search(r"cp -r omada_release_watch .* VERSION .*\$app/", recipe)
 
 
 # --- fetch reports where the file actually landed ---------------------------------

@@ -68,3 +68,12 @@ jobs:
       # day nothing changed. That is the point.
       - name: Audit dependencies
         run: pip-audit -r requirements.txt -r requirements-dev.txt
+
+  # Builds the apk on Wolfi, whose own test checks --version and the imports.
+  wolfi-apk:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Build and test the apk
+        run: wolfi/build.sh apk x86_64

@@ -34,3 +34,4 @@ config.yaml
 
 # Local CA certs
 certs/
+wolfi/out/

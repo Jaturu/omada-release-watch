@@ -1,0 +1,51 @@
+package:
+  name: omada-release-watch
+  # wolfi/build.sh writes this project's VERSION here.
+  version: "1.0.0"
+  epoch: 0
+  description: Queries a signed catalog of TP-Link Omada Controller releases and fetches artifacts
+  copyright:
+    - license: Apache-2.0
+  dependencies:
+    runtime:
+      - python-3.13-base
+
+environment:
+  contents:
+    repositories:
+      - https://packages.wolfi.dev/os
+    keyring:
+      - https://packages.wolfi.dev/os/wolfi-signing.rsa.pub
+    packages:
+      - busybox
+      - ca-certificates-bundle
+      - python-3.13
+      - py3.13-pip
+
+# Wheels only, every one checked against the hash in requirements.txt.
+pipeline:
+  - runs: |
+      venv="${{targets.destdir}}/usr/lib/omada-release-watch"
+      python3.13 -m venv --without-pip "$venv"
+      rm -f "$venv"/bin/activate* "$venv"/bin/Activate.ps1
+      python3.13 -m pip install --no-cache-dir --no-compile --no-deps \
+        --only-binary :all: --require-hashes \
+        --target "$venv/lib/python3.13/site-packages" -r requirements.txt
+      app="${{targets.destdir}}/app"
+      mkdir -p "$app"
+      cp -r omada_release_watch omada-release-watch.py config.example.yaml VERSION "$app/"
+      find "$app" -name __pycache__ -type d -prune -exec rm -rf {} +
+      chmod 0755 "$app/omada-release-watch.py"
+      mkdir -p "${{targets.destdir}}/usr/share/licenses/omada-release-watch"
+      cp LICENSE NOTICE COPYRIGHT "${{targets.destdir}}/usr/share/licenses/omada-release-watch/"
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+  pipeline:
+    - runs: |
+        /usr/lib/omada-release-watch/bin/python /app/omada-release-watch.py --version \
+          | grep -qx "omada-release-watch ${{package.version}}"
+        /usr/lib/omada-release-watch/bin/python -c 'import sigstore, requests, yaml._yaml, cryptography.hazmat.bindings._rust, pydantic_core, rfc3161_client, charset_normalizer.md'

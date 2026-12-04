@@ -222,7 +222,7 @@ def render_report(
     out.append(f"Manifest list: `{index_digest}`")
     out.append("")
     out.append(
-        "Scans below gate the release. The full CycloneDX SBOM and the raw "
+        "Scans below never block a release. The full CycloneDX SBOM and the raw "
         "Grype and Trivy JSON are attached as assets, and to the platform "
         "digests in the registry as OCI referrers."
     )

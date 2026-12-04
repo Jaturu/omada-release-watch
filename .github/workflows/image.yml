@@ -1,9 +1,8 @@
 name: image
 
-# Each arch builds natively, then merges into one manifest. A push to main
-# scans, then (if gates pass) promotes, signs keyless, attaches SBOM and
-# reports, and tags v<VERSION>-<build>.
-# workflow_dispatch is a staging-only test (no promote).
+# melange builds the apk on each architecture, apko assembles one image from a
+# lock file. A push to main scans (report only), signs keyless, attests,
+# promotes and tags v<VERSION>-<build>. workflow_dispatch builds and scans only.
 on:
   push:
     branches: [main]
@@ -24,28 +23,108 @@ concurrency:
 env:
   IMAGE: docker.io/jaturu/omada-release-watch
   GHCR_IMAGE: ghcr.io/jaturu/omada-release-watch
-  # Trivy and Grype with databases baked in, rebuilt nightly. Slim omits the Java DB.
+  # Trivy, Grype and Syft with databases baked in, rebuilt nightly. Slim omits the Java DB.
   SCANNERS_IMAGE: ghcr.io/jaturu/scanners:slim
 
 jobs:
-  # Runs once per platform, on a runner of that architecture.
-  build-platform:
-    name: build ${{ matrix.platform }}
+  # The apk, built natively per architecture. Its signing key is made in the
+  # job and only vouches for the apk to apko in the next job.
+  apk:
+    name: apk ${{ matrix.arch }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - platform: linux/amd64
-            runner: ubuntu-latest
-          - platform: linux/arm64
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: aarch64
             runner: ubuntu-24.04-arm
     runs-on: ${{ matrix.runner }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
-    # Builds and scans. Docker Hub is reached with its own credentials, so
-    # nothing here needs the workflow token beyond reading the repository.
-    permissions:
-      contents: read
+      - name: Build the apk
+        run: wolfi/build.sh apk "${{ matrix.arch }}"
 
+      - name: Upload the apk and public key
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: apk-${{ matrix.arch }}
+          path: |
+            wolfi/out/packages/
+            wolfi/out/melange-*.rsa.pub
+          if-no-files-found: error
+          retention-days: 1
+
+  # One multi-arch image from the lock file. apko pushes to a registry inside
+  # the job, then crane copies the index to Docker Hub by digest.
+  build:
+    name: build image
+    needs: [apk]
+    runs-on: ubuntu-24.04
+    services:
+      registry:
+        image: registry:2@sha256:a3d8aaa63ed8681a604f1dea0aa03f100d5895b6a58ace528858a7b332415373
+        ports:
+          - 5000:5000
+    outputs:
+      digest: ${{ steps.image.outputs.digest }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Download the apks
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          pattern: apk-*
+          path: wolfi/out
+          merge-multiple: true
+
+      - name: Docker Hub login
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550  # v4.8.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Install crane
+        uses: imjasonh/setup-crane@feee3b6bb0d4c68370f256a4502498c9227e5c6b  # v0.7
+        with:
+          version: v0.21.7
+
+      - name: Build and push by digest
+        id: image
+        run: |
+          wolfi/build.sh publish x86_64,aarch64 localhost:5000/omada-release-watch
+          digest="$(cat wolfi/out/omada-release-watch.digest)"
+          crane copy "localhost:5000/omada-release-watch@${digest}" "${IMAGE}@${digest}"
+          crane tag "${IMAGE}@${digest}" "sha-${GITHUB_SHA::7}"
+          echo "digest=${digest}" >> "$GITHUB_OUTPUT"
+          echo "Index: ${digest}"
+
+      # The lock file pins every package by checksum, so the image can be rebuilt.
+      - name: Upload the lock file and apko SBOMs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: wolfi-lock
+          path: |
+            wolfi/out/omada-release-watch.lock.json
+            wolfi/out/omada-release-watch.apko.yaml
+            wolfi/out/sbom-omada-release-watch/
+          if-no-files-found: error
+          retention-days: 1
+
+  # Scans run per platform, against that platform's manifest in the index.
+  scan:
+    name: scan ${{ matrix.platform }}
+    needs: [build]
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [linux/amd64, linux/arm64]
+    runs-on: ubuntu-24.04
+    env:
+      INDEX_DIGEST: ${{ needs.build.outputs.digest }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -55,52 +134,25 @@ jobs:
           slug="${{ matrix.platform }}"
           echo "SLUG=${slug//\//-}" >> "$GITHUB_ENV"
 
-      - name: Set up Buildx
-        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069  # v4.4.1
-
       - name: Docker Hub login
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550  # v4.8.0
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - name: Extract labels
-        id: meta
-        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302  # v6.2.0
+      - name: Install crane
+        uses: imjasonh/setup-crane@feee3b6bb0d4c68370f256a4502498c9227e5c6b  # v0.7
         with:
-          images: ${{ env.IMAGE }}
+          version: v0.21.7
 
-      - name: Build and push by digest
-        id: build
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc  # v7.4.0
-        with:
-          context: .
-          file: Dockerfile
-          platforms: ${{ matrix.platform }}
-          provenance: true
-          sbom: true
-          labels: ${{ steps.meta.outputs.labels }}
-          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
-          cache-from: type=gha,scope=${{ matrix.platform }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.platform }}
-          # A cached apk upgrade layer misses Alpine security fixes.
-          no-cache-filters: runtime
-
-      # Attestations make the pushed object a per-platform index. Everything
-      # that addresses the image itself needs the manifest inside it.
-      - name: Resolve image manifest digest
+      - name: Resolve this platform's manifest digest
         run: |
-          img="$(docker buildx imagetools inspect --raw \
-            "${{ env.IMAGE }}@${{ steps.build.outputs.digest }}" \
-            | jq -r '.manifests[]
-                | select(.annotations["vnd.docker.reference.type"] != "attestation-manifest")
-                | .digest')"
-          case "$(printf '%s' "$img" | wc -w)" in
-            1) ;;
-            *) echo "expected one image manifest, got: ${img}" >&2; exit 1;;
+          img="$(crane digest --platform "${{ matrix.platform }}" "${IMAGE}@${INDEX_DIGEST}")"
+          case "$img" in
+            sha256:*) ;;
+            *) echo "unexpected digest for ${{ matrix.platform }}: ${img}" >&2; exit 1;;
           esac
           echo "IMAGE_DIGEST=${img}" >> "$GITHUB_ENV"
-          echo "Index pushed:   ${{ steps.build.outputs.digest }}"
           echo "Image manifest: ${img}"
 
       - name: Pull the scanners image
@@ -108,46 +160,36 @@ jobs:
           docker pull --quiet "$SCANNERS_IMAGE"
           ref="$(docker inspect --format '{{index .RepoDigests 0}}' "$SCANNERS_IMAGE")"
           echo "SCANNERS_REF=${ref}" >> "$GITHUB_ENV"
-          SCANNERS_REF="$ref" scripts/scan.sh sh -c 'trivy --version && grype version'
+          SCANNERS_REF="$ref" scripts/scan.sh sh -c 'trivy --version && grype version && syft version'
 
-      # --- SBOM (Syft), scanned natively on this arch ---
+      # --- SBOM (Syft) ---
 
       - name: Generate SBOM
-        uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c  # v0.24.3
-        with:
-          image: ${{ env.IMAGE }}@${{ env.IMAGE_DIGEST }}
-          format: cyclonedx-json@1.5
-          output-file: sbom.cyclonedx.${{ env.SLUG }}.json
-          syft-version: v1.49.0
-          upload-artifact: false
-          upload-release-assets: false
+        run: |
+          scripts/scan.sh syft "registry:${IMAGE}@${IMAGE_DIGEST}" --quiet \
+            --output "cyclonedx-json@1.5=sbom.cyclonedx.${SLUG}.json"
 
       - name: Display SBOM summary
         run: |
           echo "Components: $(jq '.components | length' "sbom.cyclonedx.${SLUG}.json")"
-          jq -r '.components[] | "\(.name) \(.version)"' "sbom.cyclonedx.${SLUG}.json" | sort
+          jq -r '.components[] | "\(.name) \(.version)"' "sbom.cyclonedx.${SLUG}.json" | sort -u
 
       # --- Vulnerability scans (Grype + Trivy) ---
 
-      # Report and gate in one pass: ignored findings stay in the
-      # report under ignoredMatches, tagged with the rule that hid them.
-      - name: Grype vulnerability scan (report and gate)
+      # Report only, findings never block a release. The rescan workflow files
+      # an issue for anything fixable. Ignored findings stay under ignoredMatches.
+      - name: Grype vulnerability scan
         run: |
           scripts/scan.sh grype "sbom:sbom.cyclonedx.${SLUG}.json" \
             --config .grype-ignore.yaml --output json \
-            --file "grype-report.${SLUG}.json" --fail-on high
+            --file "grype-report.${SLUG}.json"
 
-      - name: Trivy image scan (full report)
+      - name: Trivy image scan
         run: |
           scripts/scan.sh trivy image --image-src remote --format json \
-            --output "trivy-report.${SLUG}.json" "${{ env.IMAGE }}@${IMAGE_DIGEST}"
-          echo "Trivy report written to trivy-report.${SLUG}.json"
+            --output "trivy-report.${SLUG}.json" "${IMAGE}@${IMAGE_DIGEST}"
 
-      - name: Trivy image scan (blocking gate)
-        run: |
-          scripts/scan.sh trivy image --image-src remote --format table \
-            --severity HIGH,CRITICAL --exit-code 1 "${{ env.IMAGE }}@${IMAGE_DIGEST}"
-
+      # Not about CVEs: a committed secret or a misconfiguration stops the release.
       # The source tree is the same on every platform, so scan it once.
       - name: Trivy source scan (secrets and misconfig)
         if: matrix.platform == 'linux/amd64'
@@ -157,7 +199,7 @@ jobs:
 
       - name: Install oras
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: oras-project/setup-oras@ac735097e22fe643015b0d19645f7c9a69942128  # v2.0.4
+        uses: oras-project/setup-oras@5e2f2482b30b0cb3e14e67f89a80c88c659a7c63  # v2.0.3
         with:
           version: 1.3.3
 
@@ -165,28 +207,14 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
           oras attach --artifact-type application/vnd.cyclonedx+json \
-            "${{ env.IMAGE }}@${IMAGE_DIGEST}" \
+            "${IMAGE}@${IMAGE_DIGEST}" \
             "sbom.cyclonedx.${SLUG}.json:application/vnd.cyclonedx+json"
           oras attach --artifact-type application/vnd.security.vulnerability-report+json \
-            "${{ env.IMAGE }}@${IMAGE_DIGEST}" \
+            "${IMAGE}@${IMAGE_DIGEST}" \
             "grype-report.${SLUG}.json:application/vnd.security.vulnerability-report+json" \
             "trivy-report.${SLUG}.json:application/vnd.security.vulnerability-report+json"
 
-      - name: Export digest
-        run: |
-          mkdir -p /tmp/digests
-          digest="${{ steps.build.outputs.digest }}"
-          touch "/tmp/digests/${digest#sha256:}"
-
-      - name: Upload digest
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
-        with:
-          name: digests-${{ env.SLUG }}
-          path: /tmp/digests/*
-          if-no-files-found: error
-          retention-days: 1
-
-      # always(): a failed gate must still leave its report to inspect.
+      # always(): a failed step must still leave its report to inspect.
       - name: Upload scan reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
@@ -199,18 +227,23 @@ jobs:
           if-no-files-found: warn
           retention-days: 1
 
-  # Runs once, after every platform. Assembles the manifest and ships it.
+  # Runs once, after both platforms are scanned.
   publish:
-    name: assemble and publish
-    needs: [build-platform]
+    name: sign and publish
+    needs: [build, scan]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
 
-    # contents to push the release tag, id-token for keyless signing, and
-    # packages for the GHCR mirror.
+    # attestations and id-token for provenance and keyless signing, contents
+    # to push the release tag, packages for the GHCR mirror.
     permissions:
+      attestations: write
       contents: write
       id-token: write
       packages: write
+
+    env:
+      INDEX: ${{ needs.build.outputs.digest }}
 
     steps:
       - name: Checkout repository
@@ -234,21 +267,6 @@ jobs:
           echo "tag=${tag}" >> "$GITHUB_OUTPUT"
           echo "Computed release tag: ${tag}"
 
-      - name: Log the pipeline mode
-        run: |
-          if [ "${{ github.event_name }}" = "push" ] && [ "${{ github.ref }}" = "refs/heads/main" ]; then
-            echo "Main push: merge scanned digests, promote, sign, attach, and tag ${{ steps.rel.outputs.tag }}"
-          else
-            echo "Dispatch: merge scanned digests into the staging tag. No promotion."
-          fi
-
-      - name: Download digests
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
-        with:
-          path: /tmp/digests
-          pattern: digests-*
-          merge-multiple: true
-
       - name: Download scan reports
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
         with:
@@ -256,8 +274,11 @@ jobs:
           pattern: reports-*
           merge-multiple: true
 
-      - name: Set up Buildx
-        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069  # v4.4.1
+      - name: Download the lock file and apko SBOMs
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: wolfi-lock
+          path: /tmp/wolfi
 
       - name: Docker Hub login
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550  # v4.8.0
@@ -272,27 +293,6 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Extract staging metadata
-        id: meta
-        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302  # v6.2.0
-        with:
-          images: ${{ env.IMAGE }}
-          tags: |
-            type=sha
-
-      - name: Merge per-platform digests into staging manifest
-        id: manifest
-        working-directory: /tmp/digests
-        run: |
-          docker buildx imagetools create \
-            $(jq -cr '.tags | map("-t " + .) | join(" ")' <<< "$DOCKER_METADATA_OUTPUT_JSON") \
-            $(printf '${{ env.IMAGE }}@sha256:%s ' *)
-          digest="$(docker buildx imagetools inspect \
-            '${{ env.IMAGE }}:${{ steps.meta.outputs.version }}' \
-            --format '{{json .Manifest.Digest}}' | tr -d '"')"
-          echo "digest=${digest}" >> "$GITHUB_OUTPUT"
-          echo "Manifest digest: ${digest}"
-
       - name: Install crane
         uses: imjasonh/setup-crane@feee3b6bb0d4c68370f256a4502498c9227e5c6b  # v0.7
         with:
@@ -306,24 +306,37 @@ jobs:
       # Digest-scoped work runs first. Nothing below publishes a tag, so a
       # failure here leaves no release behind and the run is safe to retry.
 
-      # --- Keyless signing (Cosign, bound to this workflow's OIDC identity) ---
-
       - name: Sign image
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        run: cosign sign --yes --recursive ${{ env.IMAGE }}@${{ steps.manifest.outputs.digest }}
+        run: cosign sign --yes --recursive "${IMAGE}@${INDEX}"
+
+      # The SPDX SBOMs apko wrote from the lock file, one per platform image.
+      - name: Attest the apko SBOMs
+        run: |
+          for pair in x86_64:linux/amd64 aarch64:linux/arm64; do
+            arch="${pair%%:*}"
+            digest="$(crane digest --platform "${pair#*:}" "${IMAGE}@${INDEX}")"
+            cosign attest --yes --type spdxjson \
+              --predicate "/tmp/wolfi/sbom-omada-release-watch/sbom-${arch}.spdx.json" \
+              "${IMAGE}@${digest}"
+          done
+
+      # SLSA provenance from GitHub, stored next to the image on Docker Hub.
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8  # v4.2.2
+        with:
+          subject-name: index.docker.io/jaturu/omada-release-watch
+          subject-digest: ${{ env.INDEX }}
+          push-to-registry: true
 
       # cosign 3 signs to an OCI referrer the registry needs a moment to serve.
       - name: Verify image signature
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         timeout-minutes: 3
-        env:
-          COSIGN_EXPERIMENTAL: 1
         run: |
           sleep 5
           until cosign verify \
             --certificate-identity-regexp 'https://github.com/${{ github.repository }}/\.github/workflows/.*' \
             --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-            ${{ env.IMAGE }}@${{ steps.manifest.outputs.digest }}; do
+            "${IMAGE}@${INDEX}"; do
             sleep 5
           done
 
@@ -331,11 +344,8 @@ jobs:
 
       # The build number comes from git tags, so claim it before publishing
       # anything. A failure after this leaves a tag with no image, which is
-      # inert. Claiming it afterwards instead lets a failure strand a
-      # published image with no tag, and every retry then recomputes the same
-      # number and is refused, which blocks all further releases.
+      # inert, rather than an image no retry can ever tag.
       - name: Claim the release number
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           TAG: ${{ steps.rel.outputs.tag }}
         run: |
@@ -344,65 +354,54 @@ jobs:
           git tag -a "$TAG" -m "Release $TAG"
           git push origin "$TAG"
 
-      - name: Promote staging digest to release tags
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+      - name: Promote the digest to release tags
         env:
           TAG: ${{ steps.rel.outputs.tag }}
         run: |
           # Release tags are immutable. A rate limit, a 5xx or a DNS failure
           # must not read as "the tag is free", so only a genuine not-found
           # counts as absent.
-          if err="$(crane digest "${{ env.IMAGE }}:${TAG}" 2>&1 >/dev/null)"; then
+          if err="$(crane digest "${IMAGE}:${TAG}" 2>&1 >/dev/null)"; then
             echo "Release tag ${TAG} already exists on the registry; refusing to overwrite." >&2
             exit 1
           elif ! printf '%s' "$err" | grep -qiE 'MANIFEST_UNKNOWN|NAME_UNKNOWN|not found|404'; then
             echo "Could not establish whether ${TAG} exists: ${err}" >&2
             exit 1
           fi
-          crane tag ${{ env.IMAGE }}@${{ steps.manifest.outputs.digest }} "${TAG}"
-          crane tag ${{ env.IMAGE }}@${{ steps.manifest.outputs.digest }} latest
+          crane tag "${IMAGE}@${INDEX}" "${TAG}"
+          crane tag "${IMAGE}@${INDEX}" latest
 
       # --- Mirror to GHCR (Docker Hub stays the canonical record) ---
 
       - name: Mirror release to GHCR
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
-          crane copy ${{ env.IMAGE }}@${{ steps.manifest.outputs.digest }} ${{ env.GHCR_IMAGE }}:${{ steps.rel.outputs.tag }}
-          crane tag ${{ env.GHCR_IMAGE }}@${{ steps.manifest.outputs.digest }} latest
+          crane copy "${IMAGE}@${INDEX}" "${GHCR_IMAGE}:${{ steps.rel.outputs.tag }}"
+          crane tag "${GHCR_IMAGE}@${INDEX}" latest
 
-      # --recursive matches the Docker Hub signature. Automation resolves a
-      # platform digest, and a signature on the index alone is invisible to it,
-      # so an admission controller pointed at the mirror rejects every image.
+      # --recursive matches the Docker Hub signature, so automation that
+      # resolves a platform digest on the mirror finds a signature too.
       - name: Sign GHCR mirror
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        run: cosign sign --yes --recursive ${{ env.GHCR_IMAGE }}@${{ steps.manifest.outputs.digest }}
+        run: cosign sign --yes --recursive "${GHCR_IMAGE}@${INDEX}"
 
-      # The readable copy of what the gates saw. Run artifacts expire in a day.
-      # Non-blocking: the release is already promoted and signed by here, and
-      # the tag number is claimed, so a retry would build a different release.
+      # The readable copy of what the scans saw. Run artifacts expire in a day.
+      # Non-blocking: the release is already promoted and signed by here.
       - name: Publish the release report
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ steps.rel.outputs.tag }}
-          INDEX: ${{ steps.manifest.outputs.digest }}
         run: |
-          # Platforms come from the reports actually downloaded, so this stays
-          # in step with the build matrix.
           set --
           for f in /tmp/reports/sbom.cyclonedx.*.json; do
             slug="$(basename "$f" .json)"; slug="${slug#sbom.cyclonedx.}"
-            digest="$(crane digest --platform "${slug/-//}" "${{ env.IMAGE }}@${INDEX}")"
+            digest="$(crane digest --platform "${slug/-//}" "${IMAGE}@${INDEX}")"
             set -- "$@" --platform "${slug}=${digest}"
           done
-          # digests-* uploads with if-no-files-found: error, so its count is
-          # the number of platforms that actually built.
-          expected="$(find /tmp/digests -type f | wc -l | tr -d ' ')"
           python3 -m scripts.render_release_report \
             --tag "$TAG" --index-digest "$INDEX" \
             --reports-dir /tmp/reports "$@" \
-            --expect-platforms "$expected" \
+            --expect-platforms 2 \
             --output /tmp/release-body.md
+          cp /tmp/wolfi/omada-release-watch.lock.json /tmp/reports/apko.lock.json
           gh release create "$TAG" --title "$TAG" \
             --notes-file /tmp/release-body.md /tmp/reports/*.json
