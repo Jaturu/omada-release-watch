@@ -8,7 +8,7 @@ By default, the application looks for:
 config.yaml
 ```
 
-`config.yaml` is local runtime state, not a tracked project file. Copy `config.example.yaml` to `config.yaml` to get started. If `config.yaml` doesn't exist, the application falls back to built-in defaults rather than failing.
+`config.yaml` is local runtime state, not a tracked project file. `omada-release-watch --example-config > config.yaml` writes the example to start from. If `config.yaml` doesn't exist, the application falls back to built-in defaults rather than failing.
 
 Command line options always override values defined in the configuration file.
 

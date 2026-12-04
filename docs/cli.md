@@ -134,6 +134,7 @@ Filters may be combined to narrow matching artifacts.
 | Option | Description |
 |----------|-------------|
 | `--version` | Show the version and exit. |
+| `--example-config` | Print the example configuration and exit. |
 | `--config` | YAML configuration file. |
 | `--catalog-dir` | Directory to read the catalog from. Read-only, never written to. |
 | `--refresh` | Download the published catalog before doing anything else. |

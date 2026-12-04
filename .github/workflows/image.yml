@@ -2,7 +2,7 @@ name: image
 
 # melange builds the apk on each architecture, apko assembles one image from a
 # lock file. A push to main scans (report only), signs keyless, attests,
-# promotes and tags v<VERSION>-<build>. workflow_dispatch builds and scans only.
+# promotes and tags v<VERSION>.<build>. workflow_dispatch builds and scans only.
 on:
   push:
     branches: [main]
@@ -30,6 +30,7 @@ jobs:
   # job and only vouches for the apk to apko in the next job.
   apk:
     name: apk ${{ matrix.arch }}
+    needs: [release]
     strategy:
       fail-fast: false
       matrix:
@@ -42,6 +43,12 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      # The build number is part of the version: release v1.0.0.26 builds 1.0.0.26.
+      - name: Stamp the release version
+        env:
+          RELEASE_VERSION: ${{ needs.release.outputs.version }}
+        run: echo "$RELEASE_VERSION" > VERSION
 
       - name: Build the apk
         run: wolfi/build.sh apk "${{ matrix.arch }}"
@@ -56,11 +63,78 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  # The next v<VERSION>.<build> from git tags. Publish claims it, every build carries it.
+  release:
+    name: release number
+    runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.rel.outputs.tag }}
+      version: ${{ steps.rel.outputs.version }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      # Older tags used a dash, v1.0.0-25. Both count, so numbering continues.
+      - name: Compute release tag (v<VERSION>.<build>)
+        id: rel
+        run: |
+          version="$(head -n1 VERSION | tr -d '[:space:]')"
+          [ -n "$version" ] || { echo "VERSION file is empty" >&2; exit 1; }
+          git fetch --tags --force >/dev/null 2>&1 || true
+          num=1
+          for t in $(git tag -l "v${version}.*" "v${version}-*"); do
+            suffix="${t#v${version}}"
+            suffix="${suffix#[.-]}"
+            case "$suffix" in ''|*[!0-9]*) continue;; esac
+            [ "$suffix" -ge "$num" ] && num=$((suffix + 1))
+          done
+          echo "tag=v${version}.${num}" >> "$GITHUB_OUTPUT"
+          echo "version=${version}.${num}" >> "$GITHUB_OUTPUT"
+          echo "Computed release tag: v${version}.${num}"
+
+  # The pip wheel attached to each release. Pure Python, so one serves every platform.
+  wheel:
+    name: wheel
+    needs: [release]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: '3.13'
+
+      # The build number is part of the version: release v1.0.0.26 builds 1.0.0.26.
+      - name: Stamp the release version
+        env:
+          RELEASE_VERSION: ${{ needs.release.outputs.version }}
+        run: echo "$RELEASE_VERSION" > VERSION
+
+      # Commit time for the zip entries, so a rebuild of the same commit matches.
+      - name: Build the wheel
+        env:
+          RELEASE_VERSION: ${{ needs.release.outputs.version }}
+        run: |
+          python -m pip install --quiet --require-hashes -r requirements-build.txt
+          SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)" python -m pip wheel --quiet \
+            --no-deps --no-build-isolation --no-index --wheel-dir dist .
+          python -m zipfile -l "dist/omada_release_watch-${RELEASE_VERSION}-py3-none-any.whl" \
+            | grep -q 'omada_release_watch/config.example.yaml'
+
+      - name: Upload the wheel
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: wheel
+          path: dist/*.whl
+          if-no-files-found: error
+          retention-days: 1
+
   # One multi-arch image from the lock file. apko pushes to a registry inside
   # the job, then crane copies the index to GHCR by digest.
   build:
     name: build image
-    needs: [apk]
+    needs: [release, apk]
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -94,6 +168,12 @@ jobs:
         uses: imjasonh/setup-crane@feee3b6bb0d4c68370f256a4502498c9227e5c6b  # v0.7
         with:
           version: v0.21.7
+
+      # The build number is part of the version: release v1.0.0.26 builds 1.0.0.26.
+      - name: Stamp the release version
+        env:
+          RELEASE_VERSION: ${{ needs.release.outputs.version }}
+        run: echo "$RELEASE_VERSION" > VERSION
 
       - name: Build and push by digest
         id: image
@@ -238,7 +318,7 @@ jobs:
   # Runs once, after both platforms are scanned.
   publish:
     name: sign and publish
-    needs: [build, scan]
+    needs: [release, build, scan, wheel]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
 
@@ -259,22 +339,6 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Compute release tag (v<VERSION>-<build>)
-        id: rel
-        run: |
-          version="$(head -n1 VERSION | tr -d '[:space:]')"
-          [ -n "$version" ] || { echo "VERSION file is empty" >&2; exit 1; }
-          git fetch --tags --force >/dev/null 2>&1 || true
-          num=1
-          for t in $(git tag -l "v${version}-*"); do
-            suffix="${t#v${version}-}"
-            case "$suffix" in ''|*[!0-9]*) continue;; esac
-            [ "$suffix" -ge "$num" ] && num=$((suffix + 1))
-          done
-          tag="v${version}-${num}"
-          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
-          echo "Computed release tag: ${tag}"
-
       - name: Download scan reports
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
         with:
@@ -287,6 +351,12 @@ jobs:
         with:
           name: wolfi-lock
           path: /tmp/wolfi
+
+      - name: Download the wheel
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: wheel
+          path: /tmp/wheel
 
       - name: GHCR login
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550  # v4.8.0
@@ -342,6 +412,18 @@ jobs:
             sleep 5
           done
 
+      # Keyless like the image. The bundle verifies with cosign verify-blob.
+      - name: Sign the wheel
+        run: |
+          for whl in /tmp/wheel/*.whl; do
+            cosign sign-blob --yes --bundle "${whl}.sigstore.json" "$whl"
+          done
+
+      - name: Attest wheel provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8  # v4.2.2
+        with:
+          subject-path: /tmp/wheel/*.whl
+
       # --- Publishing starts here. Everything below writes a tag. ---
 
       # The build number comes from git tags, so claim it before publishing
@@ -349,7 +431,7 @@ jobs:
       # inert, rather than an image no retry can ever tag.
       - name: Claim the release number
         env:
-          TAG: ${{ steps.rel.outputs.tag }}
+          TAG: ${{ needs.release.outputs.tag }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -358,7 +440,7 @@ jobs:
 
       - name: Promote the digest to release tags
         env:
-          TAG: ${{ steps.rel.outputs.tag }}
+          TAG: ${{ needs.release.outputs.tag }}
         run: |
           # Release tags are immutable. A rate limit, a 5xx or a DNS failure
           # must not read as "the tag is free", so only a genuine not-found
@@ -379,7 +461,7 @@ jobs:
         continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ steps.rel.outputs.tag }}
+          TAG: ${{ needs.release.outputs.tag }}
         run: |
           set --
           for f in /tmp/reports/sbom.cyclonedx.*.json; do
@@ -394,4 +476,5 @@ jobs:
             --output /tmp/release-body.md
           cp /tmp/wolfi/omada-release-watch.lock.json /tmp/reports/apko.lock.json
           gh release create "$TAG" --title "$TAG" \
-            --notes-file /tmp/release-body.md /tmp/reports/*.json
+            --notes-file /tmp/release-body.md /tmp/reports/*.json \
+            /tmp/wheel/*.whl /tmp/wheel/*.whl.sigstore.json
