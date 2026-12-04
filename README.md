@@ -102,12 +102,14 @@ A clone comes with the published catalog, so there is nothing to download before
 
 ## From a release wheel
 
-Each [GitHub Release](https://github.com/Jaturu/omada-release-watch/releases) carries a wheel and its Sigstore bundle. The wheel installs an `omada-release-watch` command:
+Each [GitHub Release](https://github.com/Jaturu/omada-release-watch/releases) carries a wheel and its Sigstore bundle. The wheel installs an `omada-release-watch` command. This installs the newest one:
 
 ```bash
-python -m pip install ./omada_release_watch-<VERSION>.<build>-py3-none-any.whl
+python -m pip install "$(curl -s https://api.github.com/repos/Jaturu/omada-release-watch/releases/latest | grep -o 'https://[^"]*\.whl')"
 omada-release-watch --refresh
 ```
+
+For a specific release, give pip that release's wheel URL or a downloaded copy instead.
 
 The wheel holds no catalog, so the first run needs `--refresh`, which writes it to the current directory. pip resolves the dependencies from PyPI. For the hash-pinned set the image uses, install the release tag's `requirements.txt` with `--require-hashes` first, then the wheel with `--no-deps`. [Verify the wheel](docs/supply-chain.md#verify-the-wheel) explains how to check it was built here.
 
