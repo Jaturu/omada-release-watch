@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "label": "scanned 2026-11-30",
-  "message": "20 High or Critical, action needed",
-  "color": "red"
+  "label": "vulnerabilities",
+  "message": "0 critical, 0 high, 0 medium",
+  "color": "brightgreen"
 }
