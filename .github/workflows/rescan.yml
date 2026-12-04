@@ -22,7 +22,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  IMAGE: docker.io/jaturu/omada-release-watch
+  IMAGE: ghcr.io/jaturu/omada-release-watch
   SCANNERS_IMAGE: ghcr.io/jaturu/scanners:slim
   # Stock images scanned alongside for the comparison table, linux/amd64 only.
   REFERENCE_IMAGES: python:3.13-alpine python:3.13-slim cgr.dev/chainguard/python:latest
@@ -171,6 +171,7 @@ jobs:
             --expect-platforms "$expected" \
             --output docs/security-status.md \
             --badge docs/security-status.json \
+            --readme README.md \
             --issues /tmp/issues.json
 
       - name: Commit the page when it changed
@@ -179,8 +180,8 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           # Stage first. git diff compares tracked files only, so on the run
           # that creates the page it reports no change and skips the commit.
-          git add docs/security-status.md docs/security-status.json
-          if git diff --cached --quiet -- docs/security-status.md docs/security-status.json; then
+          git add docs/security-status.md docs/security-status.json README.md
+          if git diff --cached --quiet -- docs/security-status.md docs/security-status.json README.md; then
             echo "No change since the last re-scan."
             exit 0
           fi

@@ -6,7 +6,7 @@ How the container image is built, what provenance material is published alongsid
 
 # Overview
 
-Releases are published to Docker Hub at `docker.io/jaturu/omada-release-watch`, which is the canonical record, and mirrored to `ghcr.io/jaturu/omada-release-watch`. Both are public, so every command in this document works without an account.
+Releases are published to GHCR at `ghcr.io/jaturu/omada-release-watch`. The package is public, so every command in this document works without an account.
 
 The image is a multi-platform manifest covering `linux/amd64` and `linux/arm64`. Each platform is built on a runner of its own architecture rather than under emulation.
 
@@ -29,15 +29,7 @@ Every release also publishes `apko.lock.json`, which pins each Wolfi package by 
 
 # Authentication
 
-None is needed. Every command below works anonymously, against either registry.
-
-One practical caveat. Docker Hub rate limits anonymous pulls by client address, and a verification pass reads several manifests. If commands start failing with `TOOMANYREQUESTS`, either log in with any free account to get the higher allowance, or use the GHCR mirror, which does not rate limit the same way.
-
-```bash
-docker login          # optional, raises the Docker Hub rate limit
-```
-
-Cosign, Crane, and ORAS all read the credential file `docker login` writes, so one login covers signature verification, attestation reading, and attachment retrieval.
+None is needed. Every command below works anonymously.
 
 ---
 
@@ -46,7 +38,7 @@ Cosign, Crane, and ORAS all read the credential file `docker login` writes, so o
 Defined in `.github/workflows/image.yml`. The image is built the way Wolfi and Chainguard build theirs: [melange](https://github.com/chainguard-dev/melange) turns this repository into an apk, and [apko](https://github.com/chainguard-dev/apko) assembles the image from apks alone, with no Dockerfile and no build steps inside the image.
 
 1. `apk`, once per architecture on a runner of that architecture. melange installs the hash-pinned `requirements.txt` into a virtual environment on Wolfi's Python 3.13, copies the application beside it, and runs the package's own test: `--version` and an import of every compiled dependency. The recipe is `wolfi/omada-release-watch.yaml`.
-2. `build`, once. apko resolves `wolfi/omada-release-watch.apko.yaml` into a lock file, builds both platforms from it, pushes the index to a registry inside the job, and copies it to Docker Hub by digest with a staging tag, `sha-<commit>`.
+2. `build`, once. apko resolves `wolfi/omada-release-watch.apko.yaml` into a lock file, builds both platforms from it, pushes the index to a registry inside the job, and copies it to GHCR by digest with a staging tag, `sha-<commit>`.
 3. `scan`, once per platform:
    1. Generate an SBOM with Syft against that platform's image.
    2. Scan with Grype, applying `.grype-ignore.yaml`, and with Trivy. Both are reports only.
@@ -58,8 +50,7 @@ Defined in `.github/workflows/image.yml`. The image is built the way Wolfi and C
    3. Verify the signature.
    4. Claim the release number as a git tag.
    5. Promote the manifest digest to `v<VERSION>-<build>` and `latest`.
-   6. Mirror to GHCR and sign the mirror recursively.
-   7. Publish the GitHub Release with the reports and the lock file.
+   6. Publish the GitHub Release with the reports and the lock file.
 
 Step 3.4 and all of step 4 only run on a push to `main`. A `workflow_dispatch` run builds, scans, and stops.
 
@@ -120,13 +111,13 @@ A CVE with no fix would hold every release until upstream ships one, including r
 Always work from digests. Tags are mutable and can be moved. A digest and its signature are bound together.
 
 ```bash
-crane digest docker.io/jaturu/omada-release-watch:v1.0.0-9
+crane digest ghcr.io/jaturu/omada-release-watch:latest
 ```
 
 For the platform-specific digest, which is what attachments hang off:
 
 ```bash
-crane digest --platform linux/amd64 docker.io/jaturu/omada-release-watch:v1.0.0-9
+crane digest --platform linux/amd64 ghcr.io/jaturu/omada-release-watch:latest
 ```
 
 ## Verify the signature
@@ -135,19 +126,19 @@ crane digest --platform linux/amd64 docker.io/jaturu/omada-release-watch:v1.0.0-
 COSIGN_EXPERIMENTAL=1 cosign verify \
   --certificate-identity-regexp 'https://github.com/Jaturu/omada-release-watch/\.github/workflows/.*' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  docker.io/jaturu/omada-release-watch@sha256:<digest>
+  ghcr.io/jaturu/omada-release-watch@sha256:<digest>
 ```
 
 `COSIGN_EXPERIMENTAL=1` is required. Cosign 3 stores the signature as an OCI referrer, and without this variable `cosign verify` looks only for the older `sha256-<digest>.sig` tag and reports `no signatures found` on a correctly signed image.
 
 There is no public key. Verification checks the signing certificate against the workflow identity and the GitHub OIDC issuer. Success confirms the image was signed by this repository's release workflow and that its digest is unchanged since signing. It says nothing about freshness.
 
-The same command works against a platform digest and against the GHCR mirror.
+The same command works against a platform digest.
 
 ## See what is attached
 
 ```bash
-cosign tree docker.io/jaturu/omada-release-watch@sha256:<digest>
+cosign tree ghcr.io/jaturu/omada-release-watch@sha256:<digest>
 ```
 
 ## Read the SBOM and scan reports
@@ -155,8 +146,8 @@ cosign tree docker.io/jaturu/omada-release-watch@sha256:<digest>
 These attach to platform digests, so resolve the platform first.
 
 ```bash
-oras discover docker.io/jaturu/omada-release-watch@sha256:<platform digest>
-oras pull docker.io/jaturu/omada-release-watch@sha256:<platform digest> -o ./out
+oras discover ghcr.io/jaturu/omada-release-watch@sha256:<platform digest>
+oras pull ghcr.io/jaturu/omada-release-watch@sha256:<platform digest> -o ./out
 ```
 
 Each platform digest carries three files, named for the platform they describe:
@@ -171,7 +162,7 @@ Each platform digest carries three files, named for the platform they describe:
 
 [`security-status.md`](security-status.md) answers that one, and it is the page to read if you are deciding whether to pull the image. The rescan workflow rewrites it weekly on Mondays, after every release, and on demand from the Actions tab. It opens with the counts per severity, each CVE counted once however many packages, platforms or scanners report it. A table then compares the image with `python:3.13-alpine`, `python:3.13-slim` and `cgr.dev/chainguard/python:latest`, scanned by Grype in the same run against the same database. Below that comes every finding against the current release, with the platforms it affects, and then the suppressions and whether a fix has appeared for any of them.
 
-The README shows two badges from it. One reads `docs/security-status.json` for the counts. The other is the date that file was last committed, so a re-scan that stops running shows up as an old date.
+The README carries the comparison table, rewritten by the same run between two markers, and two badges. One reads `docs/security-status.json` for the counts. The other is the date that file was last committed, so a re-scan that stops running shows up as an old date.
 
 It is regenerated rather than accumulated, so the file's git history is the record of when a finding appeared or went away.
 
@@ -203,14 +194,14 @@ The SBOM apko recorded for a platform image:
 COSIGN_EXPERIMENTAL=1 cosign verify-attestation --type spdxjson \
   --certificate-identity-regexp 'https://github.com/Jaturu/omada-release-watch/\.github/workflows/.*' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  docker.io/jaturu/omada-release-watch@sha256:<platform digest> \
+  ghcr.io/jaturu/omada-release-watch@sha256:<platform digest> \
   | jq -r '.payload | @base64d | fromjson | .predicate.packages[].name'
 ```
 
 The build provenance for the manifest:
 
 ```bash
-gh attestation verify oci://docker.io/jaturu/omada-release-watch@sha256:<digest> \
+gh attestation verify oci://ghcr.io/jaturu/omada-release-watch@sha256:<digest> \
   --repo Jaturu/omada-release-watch
 ```
 
@@ -249,12 +240,12 @@ The regexp form tolerates the workflow file being renamed. Pin the exact identit
 ## In a CI step
 
 ```bash
-DIGEST="$(crane digest --platform linux/amd64 docker.io/jaturu/omada-release-watch:v1.0.0-9)"
+DIGEST="$(crane digest --platform linux/amd64 ghcr.io/jaturu/omada-release-watch:latest)"
 
 COSIGN_EXPERIMENTAL=1 cosign verify \
   --certificate-identity-regexp 'https://github.com/Jaturu/omada-release-watch/\.github/workflows/.*' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  "docker.io/jaturu/omada-release-watch@${DIGEST}"
+  "ghcr.io/jaturu/omada-release-watch@${DIGEST}"
 ```
 
 A non-zero exit means do not deploy. `COSIGN_EXPERIMENTAL=1` must be set in the environment, not only in an interactive shell.
@@ -276,8 +267,6 @@ For tools that evaluate signed SBOMs, such as policy-controller or Kyverno, use 
 # Constraints worth knowing
 
 Keyless signing writes to the public Rekor transparency log. Every release therefore has an independent public record of its digest, repository path and workflow identity, held somewhere this project does not control. That is worth more than it costs: a release cannot be quietly un-made, and a signature can be checked against a log nobody here can rewrite.
-
-The GHCR mirror carries the image and its signature but not the SBOM or scan report attachments. That is a choice rather than a limitation. GHCR serves the referrers API and accepts ORAS attachments, so the mirror could carry them if it ever becomes something consumers pull from.
 
 Release tags are immutable. The pipeline refuses to move an existing `v<VERSION>-<build>` tag rather than overwrite it, and only a genuine not-found counts as a free tag, so a rate limit or an outage stops the release instead of being mistaken for an absent tag. The build number comes from counting existing git tags, and the tag is claimed before anything is published.
 

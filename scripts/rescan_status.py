@@ -291,6 +291,33 @@ def render_status(
     return "\n".join(out)
 
 
+README_START = "<!-- security-table:start -->"
+README_END = "<!-- security-table:end -->"
+
+
+def comparison_table(comparison: list[tuple[str, dict[str, int]]], checked: str) -> str:
+    """The comparison as the README shows it, between the two markers."""
+    lines = ["| Image | " + " | ".join(COLUMNS) + " |", "|---|" + "---|" * len(COLUMNS)]
+    for name, counts in comparison:
+        lines.append(f"| {cell(name)} | " + " | ".join(str(counts[c]) for c in COLUMNS) + " |")
+    lines.append("")
+    when = f" on {checked[:10]}" if checked else ""
+    lines.append(
+        f"Known vulnerabilities, each CVE counted once, scanned by Grype{when} "
+        "for linux/amd64. Re-scanned weekly and after every release. "
+        "[Full findings](docs/security-status.md)."
+    )
+    return "\n".join(lines)
+
+
+def replace_block(text: str, block: str) -> str:
+    """Swap what sits between the README markers, refusing if they are missing."""
+    start, end = text.find(README_START), text.find(README_END)
+    if start < 0 or end < start:
+        raise ValueError("README markers not found")
+    return text[: start + len(README_START)] + "\n" + block + "\n" + text[end:]
+
+
 def _load(path: Path) -> dict:
     return json.loads(path.read_text())
 
@@ -312,6 +339,7 @@ def main(argv: list[str] | None = None) -> int:
         help="A stock image's Grype report, for the comparison table.",
     )
     parser.add_argument("--issues", type=Path, help="Write the issues to file as JSON.")
+    parser.add_argument("--readme", type=Path, help="Rewrite the comparison table in this README.")
     args = parser.parse_args(argv)
 
     summaries = []
@@ -354,6 +382,9 @@ def main(argv: list[str] | None = None) -> int:
         sys.stdout.write(body)
     if args.badge:
         args.badge.write_text(json.dumps(badge(summaries), indent=2) + "\n")
+    if args.readme and comparison:
+        table = comparison_table(comparison, scanned_at(summaries))
+        args.readme.write_text(replace_block(args.readme.read_text(), table))
     if args.issues:
         issues = [issue(item, args.tag) for item in fixable(list(grype_docs.values()))]
         args.issues.write_text(json.dumps(issues, indent=2) + "\n")

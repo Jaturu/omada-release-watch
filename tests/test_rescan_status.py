@@ -6,11 +6,13 @@ import pytest
 from scripts.render_release_report import PlatformSummary, summarize_platform
 from scripts.rescan_status import (
     badge,
+    comparison_table,
     fixable,
     grype_counts,
     issue,
     main,
     render_status,
+    replace_block,
     unique_findings,
     verdict,
 )
@@ -179,13 +181,13 @@ def test_grype_counts_each_cve_once():
 
 def test_render_status_names_the_release_and_when_it_was_checked():
     out = render_status(
-        image="docker.io/jaturu/omada-release-watch",
+        image="ghcr.io/jaturu/omada-release-watch",
         tag="v1.0.0-4",
         index_digest="sha256:index",
         summaries=[_summary()],
     )
     assert "v1.0.0-4" in out
-    assert "docker.io/jaturu/omada-release-watch" in out
+    assert "ghcr.io/jaturu/omada-release-watch" in out
     assert "2026-08-05 10:28 UTC" in out
     assert "sha256:index" in out
 
@@ -251,7 +253,7 @@ def report_dir():
 
 def _main_args(report_dir, tmp_path, *extra):
     return [
-        "--image", "docker.io/jaturu/omada-release-watch",
+        "--image", "ghcr.io/jaturu/omada-release-watch",
         "--tag", "v1.0.0-4",
         "--index-digest", "sha256:index",
         "--reports-dir", str(report_dir),
@@ -291,6 +293,38 @@ def test_main_writes_badge_issues_and_comparison(report_dir, tmp_path):
     body = (tmp_path / "status.md").read_text()
     assert "| omada-release-watch v1.0.0-4 |" in body
     assert "| python:3.13-alpine |" in body
+
+
+def test_replace_block_swaps_only_between_the_markers():
+    text = "intro\n<!-- security-table:start -->\nold\n<!-- security-table:end -->\nrest\n"
+    out = replace_block(text, "new")
+    assert out == "intro\n<!-- security-table:start -->\nnew\n<!-- security-table:end -->\nrest\n"
+    assert replace_block(out, "new") == out
+
+
+def test_replace_block_refuses_without_markers():
+    with pytest.raises(ValueError):
+        replace_block("no markers here", "new")
+
+
+def test_comparison_table_leads_with_this_image_and_dates_the_scan():
+    counts = {"Critical": 0, "High": 0, "Medium": 0, "Low": 0}
+    out = comparison_table([("omada-release-watch v1", counts)], "2026-12-07 08:20 UTC")
+    assert out.splitlines()[2] == "| omada-release-watch v1 | 0 | 0 | 0 | 0 |"
+    assert "2026-12-07" in out
+
+
+def test_main_rewrites_the_readme_table(report_dir, tmp_path):
+    readme = tmp_path / "README.md"
+    readme.write_text("# T\n<!-- security-table:start -->\nold\n<!-- security-table:end -->\n")
+    reference = report_dir / "grype-report.linux-amd64.json"
+    assert main(_main_args(
+        report_dir, tmp_path, "--readme", str(readme),
+        "--reference", f"python:3.13-alpine={reference}",
+    )) == 0
+    body = readme.read_text()
+    assert "| python:3.13-alpine |" in body
+    assert "old" not in body
 
 
 def test_summarize_platform_still_reads_the_fixture(report_dir):
