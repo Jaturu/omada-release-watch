@@ -7,7 +7,7 @@ set -eu
 cd "$(dirname "$0")"
 mkdir -p downloads
 
-IMAGE="${OMADA_RELEASE_WATCH_IMAGE:-docker.io/jaturu/omada-release-watch}"
+IMAGE="${OMADA_RELEASE_WATCH_IMAGE:-ghcr.io/jaturu/omada-release-watch}"
 
 if [ "$#" -eq 0 ]; then
   set -- --kind stable --platform linux --package tgz

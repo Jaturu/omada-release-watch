@@ -183,13 +183,13 @@ The image is built on [Wolfi](https://github.com/wolfi-dev) with melange and apk
 No catalog is baked into the image, so refresh and query in one run:
 
 ```bash
-docker run --rm docker.io/jaturu/omada-release-watch --refresh --latest
+docker run --rm ghcr.io/jaturu/omada-release-watch --refresh --latest
 ```
 
 Mount a volume at `/data` to keep the catalog between runs. A named volume inherits the ownership the image set and needs nothing further. A host directory does not: the container writes as uid 100, which is real ownership on Linux, so the directory has to be writable by that uid or the run needs `--user`.
 
 ```bash
-docker run --rm -v omada-catalog:/data docker.io/jaturu/omada-release-watch --refresh
+docker run --rm -v omada-catalog:/data ghcr.io/jaturu/omada-release-watch --refresh
 ```
 
 A fetch writes into `downloads/` under `/data`. Without a mount for that path the artifact is removed along with the container, and a bind-mounted host directory has to be writable by the container's uid. `fetch-latest.sh` above handles both, so use it for fetching rather than the named volume.
@@ -197,14 +197,12 @@ A fetch writes into `downloads/` under `/data`. Without a mount for that path th
 Configuration is optional. Every setting has a default, and [`config.example.yaml`](config.example.yaml) shows what they are. The image carries the same file, and since it has no shell, `docker cp` is the way to read it:
 
 ```bash
-docker create --name orw docker.io/jaturu/omada-release-watch
+docker create --name orw ghcr.io/jaturu/omada-release-watch
 docker cp orw:/app/config.example.yaml .
 docker rm orw
 ```
 
 To change any of them, put a file named `config.yaml` in the volume. It is read automatically, and anything given on the command line still wins over it.
-
-The same image is published to `ghcr.io/jaturu/omada-release-watch`.
 
 ---
 

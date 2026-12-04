@@ -181,13 +181,13 @@ def test_grype_counts_each_cve_once():
 
 def test_render_status_names_the_release_and_when_it_was_checked():
     out = render_status(
-        image="docker.io/jaturu/omada-release-watch",
+        image="ghcr.io/jaturu/omada-release-watch",
         tag="v1.0.0-4",
         index_digest="sha256:index",
         summaries=[_summary()],
     )
     assert "v1.0.0-4" in out
-    assert "docker.io/jaturu/omada-release-watch" in out
+    assert "ghcr.io/jaturu/omada-release-watch" in out
     assert "2026-08-05 10:28 UTC" in out
     assert "sha256:index" in out
 
@@ -253,7 +253,7 @@ def report_dir():
 
 def _main_args(report_dir, tmp_path, *extra):
     return [
-        "--image", "docker.io/jaturu/omada-release-watch",
+        "--image", "ghcr.io/jaturu/omada-release-watch",
         "--tag", "v1.0.0-4",
         "--index-digest", "sha256:index",
         "--reports-dir", str(report_dir),

@@ -22,7 +22,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  IMAGE: docker.io/jaturu/omada-release-watch
+  IMAGE: ghcr.io/jaturu/omada-release-watch
   SCANNERS_IMAGE: ghcr.io/jaturu/scanners:slim
   # Stock images scanned alongside for the comparison table, linux/amd64 only.
   REFERENCE_IMAGES: python:3.13-alpine python:3.13-slim cgr.dev/chainguard/python:latest

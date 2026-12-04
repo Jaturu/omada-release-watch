@@ -21,8 +21,7 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env:
-  IMAGE: docker.io/jaturu/omada-release-watch
-  GHCR_IMAGE: ghcr.io/jaturu/omada-release-watch
+  IMAGE: ghcr.io/jaturu/omada-release-watch
   # Trivy, Grype and Syft with databases baked in, rebuilt nightly. Slim omits the Java DB.
   SCANNERS_IMAGE: ghcr.io/jaturu/scanners:slim
 
@@ -58,11 +57,14 @@ jobs:
           retention-days: 1
 
   # One multi-arch image from the lock file. apko pushes to a registry inside
-  # the job, then crane copies the index to Docker Hub by digest.
+  # the job, then crane copies the index to GHCR by digest.
   build:
     name: build image
     needs: [apk]
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
     services:
       registry:
         image: registry:2@sha256:a3d8aaa63ed8681a604f1dea0aa03f100d5895b6a58ace528858a7b332415373
@@ -81,11 +83,12 @@ jobs:
           path: wolfi/out
           merge-multiple: true
 
-      - name: Docker Hub login
+      - name: GHCR login
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550  # v4.8.0
         with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Install crane
         uses: imjasonh/setup-crane@feee3b6bb0d4c68370f256a4502498c9227e5c6b  # v0.7
@@ -123,6 +126,10 @@ jobs:
       matrix:
         platform: [linux/amd64, linux/arm64]
     runs-on: ubuntu-24.04
+    # packages: write to attach the SBOM and reports on main.
+    permissions:
+      contents: read
+      packages: write
     env:
       INDEX_DIGEST: ${{ needs.build.outputs.digest }}
     steps:
@@ -134,11 +141,12 @@ jobs:
           slug="${{ matrix.platform }}"
           echo "SLUG=${slug//\//-}" >> "$GITHUB_ENV"
 
-      - name: Docker Hub login
+      - name: GHCR login
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550  # v4.8.0
         with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Install crane
         uses: imjasonh/setup-crane@feee3b6bb0d4c68370f256a4502498c9227e5c6b  # v0.7
@@ -235,7 +243,7 @@ jobs:
     runs-on: ubuntu-latest
 
     # attestations and id-token for provenance and keyless signing, contents
-    # to push the release tag, packages for the GHCR mirror.
+    # to push the release tag, packages to tag and sign on GHCR.
     permissions:
       attestations: write
       contents: write
@@ -280,12 +288,6 @@ jobs:
           name: wolfi-lock
           path: /tmp/wolfi
 
-      - name: Docker Hub login
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550  # v4.8.0
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-
       - name: GHCR login
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550  # v4.8.0
         with:
@@ -320,11 +322,11 @@ jobs:
               "${IMAGE}@${digest}"
           done
 
-      # SLSA provenance from GitHub, stored next to the image on Docker Hub.
+      # SLSA provenance from GitHub, stored next to the image on GHCR.
       - name: Attest build provenance
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8  # v4.2.2
         with:
-          subject-name: index.docker.io/jaturu/omada-release-watch
+          subject-name: ${{ env.IMAGE }}
           subject-digest: ${{ env.INDEX }}
           push-to-registry: true
 
@@ -370,18 +372,6 @@ jobs:
           fi
           crane tag "${IMAGE}@${INDEX}" "${TAG}"
           crane tag "${IMAGE}@${INDEX}" latest
-
-      # --- Mirror to GHCR (Docker Hub stays the canonical record) ---
-
-      - name: Mirror release to GHCR
-        run: |
-          crane copy "${IMAGE}@${INDEX}" "${GHCR_IMAGE}:${{ steps.rel.outputs.tag }}"
-          crane tag "${GHCR_IMAGE}@${INDEX}" latest
-
-      # --recursive matches the Docker Hub signature, so automation that
-      # resolves a platform digest on the mirror finds a signature too.
-      - name: Sign GHCR mirror
-        run: cosign sign --yes --recursive "${GHCR_IMAGE}@${INDEX}"
 
       # The readable copy of what the scans saw. Run artifacts expire in a day.
       # Non-blocking: the release is already promoted and signed by here.
