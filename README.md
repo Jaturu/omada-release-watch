@@ -8,10 +8,10 @@
 <!-- security-table:start -->
 | Image | Critical | High | Medium | Low |
 |---|---|---|---|---|
-| omada-release-watch (Wolfi) | 0 | 0 | 0 | 0 |
+| omada-release-watch v1.0.0-23 | 0 | 0 | 0 | 0 |
+| cgr.dev/chainguard/python:latest | 0 | 0 | 2 | 1 |
 | python:3.13-alpine | 1 | 14 | 17 | 3 |
 | python:3.13-slim | 0 | 24 | 39 | 8 |
-| cgr.dev/chainguard/python:latest | 0 | 0 | 2 | 1 |
 
 Known vulnerabilities, each CVE counted once, scanned by Grype on 2026-12-04 for linux/amd64. Re-scanned weekly and after every release. [Full findings](docs/security-status.md).
 <!-- security-table:end -->
