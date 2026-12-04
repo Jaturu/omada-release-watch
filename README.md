@@ -7,8 +7,6 @@
 
 The image is re-scanned weekly and after every release. [Compare it with stock Python images](docs/security-status.md#compared-with-stock-python-images).
 
-This project started as a personal experiment. It was an academic exercise in using AI coding assistance on something real rather than a toy problem. I was tired of manually checking for new releases and I was concerned that TP-Link didn't publish hashes to verify against. I built this tool to do both things. It is complete overkill for the problems it solves, but exploring how far modern AI tooling can go was the point.
-
 Omada Release Watch is a command line utility for querying TP-Link Omada Software Controller releases and fetching their artifacts.
 
 Release information comes from a signed catalog built and published by a separate crawler. This tool only consumes it, and verifies the signature before trusting it.
