@@ -114,6 +114,8 @@ SHA256 is the authoritative identity of the artifact itself, and fetch compares 
 
 The tool does not write hashes back. The catalog is inside a signed bundle, so modifying it would invalidate the signature. When an entry carries no recorded hash, fetch computes and reports one but has nothing to compare it against.
 
+[Releases](releases.md) lists every entry with its recorded hash, regenerated each time a new catalog is published.
+
 A recorded hash is trust on first use. It establishes that an artifact has not changed since it was first observed, not that it is authentic from TP-Link, which publishes no checksums of its own.
 
 ---
