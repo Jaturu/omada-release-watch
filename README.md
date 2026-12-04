@@ -105,7 +105,7 @@ A clone comes with the published catalog, so there is nothing to download before
 Each [GitHub Release](https://github.com/Jaturu/omada-release-watch/releases) carries a wheel and its Sigstore bundle. The wheel installs an `omada-release-watch` command. This installs the newest one:
 
 ```bash
-python -m pip install "$(curl -s https://api.github.com/repos/Jaturu/omada-release-watch/releases/latest | grep -o 'https://[^"]*\.whl')"
+python -m pip install "$(curl -s https://api.github.com/repos/Jaturu/omada-release-watch/releases/latest | grep -o 'https://[^"]*\.whl"' | tr -d '"')"
 omada-release-watch --refresh
 ```
 
