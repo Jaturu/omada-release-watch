@@ -171,7 +171,7 @@ Each platform digest carries three files, named for the platform they describe:
 
 [`security-status.md`](security-status.md) answers that one, and it is the page to read if you are deciding whether to pull the image. The rescan workflow rewrites it weekly on Mondays, after every release, and on demand from the Actions tab. It opens with the counts per severity, each CVE counted once however many packages, platforms or scanners report it. A table then compares the image with `python:3.13-alpine`, `python:3.13-slim` and `cgr.dev/chainguard/python:latest`, scanned by Grype in the same run against the same database. Below that comes every finding against the current release, with the platforms it affects, and then the suppressions and whether a fix has appeared for any of them.
 
-The README shows two badges from it. One reads `docs/security-status.json` for the counts. The other is the date that file was last committed, so a re-scan that stops running shows up as an old date.
+The README carries the comparison table, rewritten by the same run between two markers, and two badges. One reads `docs/security-status.json` for the counts. The other is the date that file was last committed, so a re-scan that stops running shows up as an old date.
 
 It is regenerated rather than accumulated, so the file's git history is the record of when a finding appeared or went away.
 

@@ -7,8 +7,8 @@ on:
   push:
     branches: [main]
     # The crawler commits the catalog twice a day and the rescan workflow
-    # commits the status page. Neither is in the image.
-    paths-ignore: [catalog.sigstore.json, docs/security-status.md, docs/security-status.json]
+    # commits the status page and the README table. None of it is in the image.
+    paths-ignore: [catalog.sigstore.json, docs/security-status.md, docs/security-status.json, README.md]
   workflow_dispatch: {}
 
 # Least privilege at the top, widened only on the job that publishes.
