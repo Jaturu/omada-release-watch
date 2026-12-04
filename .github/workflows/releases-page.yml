@@ -1,6 +1,6 @@
 name: releases-page
 
-# Rewrites docs/releases.md whenever a new signed catalog lands on main.
+# Rewrites docs/releases.md and docs/shasums.txt whenever a new signed catalog lands on main.
 # Its own push uses the job token, so it starts no further runs.
 on:
   push:
@@ -41,8 +41,8 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/releases.md
-          if git diff --cached --quiet -- docs/releases.md; then
+          git add docs/releases.md docs/shasums.txt
+          if git diff --cached --quiet -- docs/releases.md docs/shasums.txt; then
             echo "No change since the last catalog."
             exit 0
           fi
