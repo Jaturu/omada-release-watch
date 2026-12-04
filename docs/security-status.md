@@ -2,9 +2,9 @@
 
 No findings.
 
-Release `v1.0.0-25`, published as `ghcr.io/jaturu/omada-release-watch:v1.0.0-25` and `ghcr.io/jaturu/omada-release-watch:latest`.
-Manifest list `sha256:7bb85f3d3d52040161978b8ce8f975ccb8ce340b40556a4599032a6e204a5578`.
-Re-scanned 2026-12-04 11:47 UTC against a vulnerability database built 2026-12-03 06:27 UTC.
+Release `v1.0.0.26`, published as `ghcr.io/jaturu/omada-release-watch:v1.0.0.26` and `ghcr.io/jaturu/omada-release-watch:latest`.
+Manifest list `sha256:a21ff4de051bc9f78a2c871966ee5646bc08a9bf497daeae779162b3da1173f4`.
+Re-scanned 2026-12-04 12:06 UTC against a vulnerability database built 2026-12-03 06:27 UTC.
 
 This page is regenerated on a schedule from the CycloneDX SBOM attached to the published image, so it reflects what the scanners know now rather than what they knew at build time. It is generated output and is not signed. The per-release pages under Releases are the build-time snapshots and do not change.
 
@@ -16,7 +16,7 @@ Each image scanned by Grype in the same run, against the same database, linux/am
 
 | Image | Critical | High | Medium | Low |
 |---|---|---|---|---|
-| omada-release-watch v1.0.0-25 | 0 | 0 | 0 | 0 |
+| omada-release-watch v1.0.0.26 | 0 | 0 | 0 | 0 |
 | cgr.dev/chainguard/python:latest | 0 | 0 | 2 | 1 |
 | python:3.13-alpine | 1 | 14 | 17 | 3 |
 | python:3.13-slim | 0 | 24 | 39 | 8 |
