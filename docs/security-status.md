@@ -4,7 +4,7 @@ No findings.
 
 Release `v1.0.0.28`, published as `ghcr.io/jaturu/omada-release-watch:v1.0.0.28` and `ghcr.io/jaturu/omada-release-watch:latest`.
 Manifest list `sha256:8cb27c0e33445e727930d1d181c8c578120abd58754b8d307a5ebbe824f84ae7`.
-Re-scanned 2026-12-14 16:39 UTC against a vulnerability database built 2026-12-13 06:22 UTC.
+Re-scanned 2026-12-15 05:05 UTC against a vulnerability database built 2026-12-14 06:33 UTC.
 
 This page is regenerated on a schedule from the CycloneDX SBOM attached to the published image, so it reflects what the scanners know now rather than what they knew at build time. It is generated output and is not signed. The per-release pages under Releases are the build-time snapshots and do not change.
 

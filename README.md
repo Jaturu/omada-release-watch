@@ -13,7 +13,7 @@
 | python:3.13-alpine | 0 | 4 | 6 | 2 |
 | python:3.13-slim | 0 | 28 | 42 | 11 |
 
-Known vulnerabilities, each CVE counted once, scanned by Grype on 2026-12-14 for linux/amd64. Re-scanned weekly and after every release. [Full findings](docs/security-status.md).
+Known vulnerabilities, each CVE counted once, scanned by Grype on 2026-12-15 for linux/amd64. Re-scanned weekly and after every release. [Full findings](docs/security-status.md).
 <!-- security-table:end -->
 
 Omada Release Watch is a command line utility for querying TP-Link Omada Software Controller releases and fetching their artifacts.
