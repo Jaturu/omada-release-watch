@@ -2,7 +2,7 @@
 
 Every artifact in the signed catalog, newest version first, with the SHA256 recorded when the catalog was built. This page and [shasums.txt](https://raw.githubusercontent.com/Jaturu/omada-release-watch/main/docs/shasums.txt) are regenerated from `catalog.sigstore.json` each time a new catalog is published, after its signature is verified.
 
-Catalog signed: 2026-12-14T16:13:45Z
+Catalog signed: 2026-12-15T23:23:59Z
 
 35 artifacts, 35 with a recorded SHA256.
 
@@ -18,9 +18,9 @@ On macOS, use `shasum -a 256 -c --ignore-missing shasums.txt`.
 
 | File | SHA256 | Recorded |
 |---|---|---|
-| [Omada_Network_Application_v6.4.0.51_linux_x64_20261209101834.tar.gz](https://static.tp-link.com/upload/beta/2026/202612/20261211/Omada_Network_Application_v6.4.0.51_linux_x64_20261209101834.tar.gz) | `104d967525ffacdc8b47b5eeb3a9614cbc5194f2766bc236fee022a0adf2ed07` | 2026-12-14 |
-| [Omada_Network_Application_v6.4.0.51_linux_x64_20261209101843.deb.zip](https://static.tp-link.com/upload/beta/2026/202612/20261211/Omada_Network_Application_v6.4.0.51_linux_x64_20261209101843.deb.zip) | `2e2134cd32e074545149ee80e4b864d47823c961a68f6ba73e84e41485f42e41` | 2026-12-14 |
-| [Omada_Network_Application_Windows_v6.4.0.51.zip](https://static.tp-link.com/upload/beta/2026/202612/20261211/Omada_Network_Application_Windows_v6.4.0.51.zip) | `9b76f756dca5548093a29bd3e5e3fedbe06d22f717ddf5df928071ed288ed2d9` | 2026-12-14 |
+| [Omada_Network_Application_v6.4.0.53_linux_x64_20261212093455.tar.gz](https://static.tp-link.com/upload/beta/2026/202612/20261215/Omada_Network_Application_v6.4.0.53_linux_x64_20261212093455.tar.gz) | `e83ee4103d0bad78327ab19fda2d3d2dee46fd6ef4761fcca734529f5f085259` | 2026-12-15 |
+| [Omada_Network_Application_v6.4.0.53_linux_x64_20261212093503.deb.zip](https://static.tp-link.com/upload/beta/2026/202612/20261215/Omada_Network_Application_v6.4.0.53_linux_x64_20261212093503.deb.zip) | `4be56e711bf5d42648d5d9ea37b500ec95553ad451007f9c4910c6bb9ddac16c` | 2026-12-15 |
+| [Omada_Network_Application_Windows_v6.4.0.53.zip](https://static.tp-link.com/upload/beta/2026/202612/20261215/Omada_Network_Application_Windows_v6.4.0.53.zip) | `b603bd981b4e9c1d70a267b12fe9eefc1fbee31e6ce2b75bcca84afe6f862124` | 2026-12-15 |
 | [Omada_Network_Application_v6.3.0.112_linux_x64_20261111091118.tar.gz](https://static.tp-link.com/upload/software/2026/202611/20261125/Omada_Network_Application_v6.3.0.112_linux_x64_20261111091118.tar.gz) | `39d6992f846aef3ad5f6842ba1cac45d072fb2612b00e1e822da0d8be606a56c` | 2026-11-26 |
 | [Omada_Network_Application_v6.3.0.112_linux_x64_20261111091128.deb](https://static.tp-link.com/upload/software/2026/202611/20261125/Omada_Network_Application_v6.3.0.112_linux_x64_20261111091128.deb) | `34add53e734dbe4a27c568d8f98e005ca294b88844707d0963f0fda2c3ad0bf9` | 2026-11-26 |
 | [Omada_Network_Application_Windows_v6.3.0.112.zip](https://static.tp-link.com/upload/software/2026/202611/20261125/Omada_Network_Application_Windows_v6.3.0.112.zip) | `4ed3a4bb936077953f668b048771459824843edfa9fd3e8266407957fac1aa74` | 2026-11-25 |
