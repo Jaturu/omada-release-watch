@@ -8,7 +8,7 @@
 <!-- security-table:start -->
 | Image | Critical | High | Medium | Low |
 |---|---|---|---|---|
-| omada-release-watch v1.0.0.29 | 0 | 1 | 1 | 1 |
+| omada-release-watch v1.0.0.30 | 0 | 1 | 1 | 1 |
 | cgr.dev/chainguard/python:latest | 0 | 1 | 2 | 2 |
 | python:3.13-alpine | 0 | 4 | 9 | 2 |
 | python:3.13-slim | 2 | 20 | 50 | 8 |
