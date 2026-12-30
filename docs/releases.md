@@ -2,9 +2,9 @@
 
 Every artifact in the signed catalog, newest version first, with the SHA256 recorded when the catalog was built. This page and [shasums.txt](https://raw.githubusercontent.com/Jaturu/omada-release-watch/main/docs/shasums.txt) are regenerated from `catalog.sigstore.json` each time a new catalog is published, after its signature is verified.
 
-Catalog signed: 2026-12-25T21:55:02Z
+Catalog signed: 2026-12-30T12:48:52Z
 
-35 artifacts, 35 with a recorded SHA256.
+33 artifacts, 33 with a recorded SHA256.
 
 A recorded hash shows the file has not changed since it was first seen. TP-Link publishes no checksums, so it cannot show the file is authentic. See [Catalog Format](catalog.md#sha256).
 
@@ -18,9 +18,9 @@ On macOS, use `shasum -a 256 -c --ignore-missing shasums.txt`.
 
 | File | SHA256 | Recorded |
 |---|---|---|
-| [Omada_Network_Application_v6.4.0.55_linux_x64_20261222162142.tar.gz](https://static.tp-link.com/upload/beta/2026/202612/20261224/Omada_Network_Application_v6.4.0.55_linux_x64_20261222162142.tar.gz) | `3e7b58bade00c60017a6ba3f395bf7313ccc3866071074bf8c798e3b6bfa24de` | 2026-12-25 |
-| [Omada_Network_Application_v6.4.0.55_linux_x64_20261222162151.deb.zip](https://static.tp-link.com/upload/beta/2026/202612/20261224/Omada_Network_Application_v6.4.0.55_linux_x64_20261222162151.deb.zip) | `e13b48d9f647fa7a3e196e81b85658a586bf8e8ee2ce48a86ae461d2022ef629` | 2026-12-25 |
-| [Omada_Network_Application_Windows_v6.4.0.55.zip](https://static.tp-link.com/upload/beta/2026/202612/20261224/Omada_Network_Application_Windows_v6.4.0.55.zip) | `d11a6c9f9e08f88285e4d0c5d0e2ade2335fd81359ae7fdd7be477ec885b2526` | 2026-12-25 |
+| [Omada_Network_Application_v6.4.0.57_linux_x64_20261228224225.tar.gz](https://static.tp-link.com/upload/software/2026/202612/20261230/Omada_Network_Application_v6.4.0.57_linux_x64_20261228224225.tar.gz) | `5dcbd3c45cae874e49eecddb689317d9f2fa2103a82b4093fcc7d0d2ca37f866` | 2026-12-30 |
+| [Omada_Network_Application_v6.4.0.57_linux_x64_20261228224234.deb](https://static.tp-link.com/upload/software/2026/202612/20261230/Omada_Network_Application_v6.4.0.57_linux_x64_20261228224234.deb) | `e953da8fea287491794150070b80e713052aec46a0c5b26c9cc58e4a59732edd` | 2026-12-30 |
+| [Omada_Network_Application_Windows_v6.4.0.57.zip](https://static.tp-link.com/upload/software/2026/202612/20261230/Omada_Network_Application_Windows_v6.4.0.57.zip) | `1c16282822ac8a663fb9662bb0cdc017ab5987a2c7bc7f5392ea58e4a1c579d2` | 2026-12-30 |
 | [Omada_Network_Application_v6.4.0.53_linux_x64_20261212093455.tar.gz](https://static.tp-link.com/upload/software/2026/202612/20261216/Omada_Network_Application_v6.4.0.53_linux_x64_20261212093455.tar.gz) | `e83ee4103d0bad78327ab19fda2d3d2dee46fd6ef4761fcca734529f5f085259` | 2026-12-15 |
 | [Omada_Network_Application_v6.4.0.53_linux_x64_20261212093503.deb](https://static.tp-link.com/upload/software/2026/202612/20261216/Omada_Network_Application_v6.4.0.53_linux_x64_20261212093503.deb) | `a0dce0947a509d7158ad54d60c889dadd59dd9f21db2dbcb2d0efcf6fc7dc653` | 2026-12-16 |
 | [Omada_Network_Application_Windows_v6.4.0.53.zip](https://static.tp-link.com/upload/software/2026/202612/20261216/Omada_Network_Application_Windows_v6.4.0.53.zip) | `b603bd981b4e9c1d70a267b12fe9eefc1fbee31e6ce2b75bcca84afe6f862124` | 2026-12-15 |
@@ -51,5 +51,3 @@ On macOS, use `shasum -a 256 -c --ignore-missing shasums.txt`.
 | [Omada_SDN_Controller_v6.0.0.24_linux_x64_20251027202524.tar.gz](https://static.tp-link.com/upload/software/2025/202510/20251031/Omada_SDN_Controller_v6.0.0.24_linux_x64_20251027202524.tar.gz) | `163314619e499d2bf390f78450be6a5507cc28428fabea4312b5e61fe2b19dfa` | 2026-07-26 |
 | [omada_v6.0.0.24_linux_x64_20251027202535.deb](https://static.tp-link.com/upload/software/2025/202510/20251031/omada_v6.0.0.24_linux_x64_20251027202535.deb) | `25030df3a416266922395f447be8a6e3f7b2e2cf0de486a0fa9914b96e3fc11f` | 2026-07-26 |
 | [Omada_Controller_Windows_v6.0.0.24.zip](https://static.tp-link.com/upload/software/2025/202510/20251031/Omada_Controller_Windows_v6.0.0.24.zip) | `8b91a446880210d4b3884ff186a0ef00695f7bba4c4e8ab9303cd6005c03d296` | 2026-07-26 |
-| [Omada_SDN_Controller_v5.15.24.19_linux_x64_20250724152611.tar.gz](https://static.tp-link.com/upload/software/2025/202508/20250802/Omada_SDN_Controller_v5.15.24.19_linux_x64_20250724152611.tar.gz) | `94500c9ba65db172ae4c4e826a32b7694ba0a3937823145a049223d32330111e` | 2026-07-26 |
-| [omada_v5.15.24.19_linux_x64_20250724152622.deb](https://static.tp-link.com/upload/software/2025/202508/20250802/omada_v5.15.24.19_linux_x64_20250724152622.deb) | `e38e59fb429f4b33727679f3032abcb2b4308d93191429691317b4d26f65f525` | 2026-07-26 |
